@@ -16,6 +16,43 @@ const formState = {
 
 const MAX_COMBINATIONS = 200; // Q8
 
+// Brands offered by brand-picker.js. Fixed list for now; a typed brand that
+// isn't here can still be added. Later each store manages its own brands,
+// like categories (add-product plan, step 31).
+const BRANDS = [
+  "Apple",
+  "Samsung",
+  "Xiaomi",
+  "POCO",
+  "Google",
+  "Huawei",
+  "Honor",
+  "Oppo",
+  "Realme",
+  "Vivo",
+  "OnePlus",
+  "Nothing",
+  "Tecno",
+  "Infinix",
+  "Anker",
+  "JBL",
+  "HollyLand",
+  "ONEMUST",
+  "SoundCore",
+  "Moxom",
+  "HAVIT",
+  "BWOO",
+  "VIDIVE",
+  "Jmary",
+  "Oraimo",
+  "DADU",
+  "Ace Fast",
+  "UGREEN",
+];
+
+// The chosen brand; brand-picker.js keeps it in sync with the hidden #brand input.
+let selectedBrand = "";
+
 // =================================
 //            FUNCTIONS
 // =================================

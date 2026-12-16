@@ -38,7 +38,7 @@
 </head>
 
 <body>
-    <script>/* Expired banner before the first paint, so the sidebar doesn't jump down (see showExpiredBanner in shared.js) */(function(){try{var p=JSON.parse(localStorage.getItem("adminProfile")||"null");if(!p||p.subscriptionStatus!=="EXPIRED")return;var b=document.createElement("div");b.id="subscription-banner";b.innerHTML='<span class="banner-icon"><i class="fa-solid fa-triangle-exclamation"></i></span><span class="banner-text">Your subscription has ended. You can still view your data, but adding or editing anything is disabled until you renew.</span><a href="settings.html"><i class="fa-solid fa-arrow-rotate-right"></i> Renew now</a>';document.body.prepend(b);document.body.classList.add("subscription-expired");document.documentElement.style.setProperty("--banner-height",b.offsetHeight+"px")}catch(e){}})();</script>
+  <script>/* Expired banner before the first paint, so the sidebar doesn't jump down (see showExpiredBanner in shared.js) */(function () { try { var p = JSON.parse(localStorage.getItem("adminProfile") || "null"); if (!p || p.subscriptionStatus !== "EXPIRED") return; var b = document.createElement("div"); b.id = "subscription-banner"; b.innerHTML = '<span class="banner-icon"><i class="fa-solid fa-triangle-exclamation"></i></span><span class="banner-text">Your subscription has ended. You can still view your data, but adding or editing anything is disabled until you renew.</span><a href="settings.html"><i class="fa-solid fa-arrow-rotate-right"></i> Renew now</a>'; document.body.prepend(b); document.body.classList.add("subscription-expired"); document.documentElement.style.setProperty("--banner-height", b.offsetHeight + "px") } catch (e) { } })();</script>
   <div class="admin-container">
     <header>
       <button class="menu-toggle" id="menu-toggle" aria-label="Open menu">
@@ -82,7 +82,7 @@
         </span>
       </button>
       <div class="sidebar-links" id="sidebar-links"></div>
-      <script>/* Draw the cached sidebar before the first paint (see sidebar.js) */(function(){var h=sessionStorage.getItem("sidebarHTML");if(!h)return;var s=document.getElementById("sidebar-links");s.innerHTML=h;window.__sidebarRestored=true;var n=function(x){x=x.split("/").pop().replace(/\.html$/,"");return !x||x==="admin"?"index":x};var p=n(location.pathname);s.querySelectorAll("a[href]").forEach(function(a){a.classList.toggle("active",n(a.getAttribute("href"))===p)})})();</script>
+      <script>/* Draw the cached sidebar before the first paint (see sidebar.js) */(function () { var h = sessionStorage.getItem("sidebarHTML"); if (!h) return; var s = document.getElementById("sidebar-links"); s.innerHTML = h; window.__sidebarRestored = true; var n = function (x) { x = x.split("/").pop().replace(/\.html$/, ""); return !x || x === "admin" ? "index" : x }; var p = n(location.pathname); s.querySelectorAll("a[href]").forEach(function (a) { a.classList.toggle("active", n(a.getAttribute("href")) === p) }) })();</script>
 
       <div class="profile-box sidebar-profile">
         <img alt="" />
@@ -90,9 +90,10 @@
           <h4></h4>
           <span></span>
         </div>
-        <button type="button" class="logout-btn"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Log out</button>
+        <button type="button" class="logout-btn"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i>Log
+          out</button>
       </div>
-      <script>/* Paint the cached profile before the first paint (see shared.js) */(function(){try{var b=document.querySelector(".sidebar-profile");if(!b)return;var p=JSON.parse(localStorage.getItem("adminProfile")||"null");if(p){b.querySelector(".profile-info h4").textContent=p.name||"User";b.querySelector(".profile-info span").textContent=p.role||"Admin"}var l=localStorage.getItem("storeLogo");if(l){var d=JSON.parse(localStorage.getItem("storeLogoData")||"null");var i=b.querySelector("img");i.decoding="sync";i.dataset.logoSrc=l;i.src=d&&d.src===l?d.data:l}}catch(e){}})();</script>
+      <script>/* Paint the cached profile before the first paint (see shared.js) */(function () { try { var b = document.querySelector(".sidebar-profile"); if (!b) return; var p = JSON.parse(localStorage.getItem("adminProfile") || "null"); if (p) { b.querySelector(".profile-info h4").textContent = p.name || "User"; b.querySelector(".profile-info span").textContent = p.role || "Admin" } var l = localStorage.getItem("storeLogo"); if (l) { var d = JSON.parse(localStorage.getItem("storeLogoData") || "null"); var i = b.querySelector("img"); i.decoding = "sync"; i.dataset.logoSrc = l; i.src = d && d.src === l ? d.data : l } } catch (e) { } })();</script>
     </aside>
     <script src="/admin/config.js"></script>
     <script src="/admin/shared.js"></script>
@@ -627,10 +628,8 @@
       <h3 id="category-delete-title">Delete category?</h3>
       <p>You're about to delete <strong id="category-delete-name"></strong>. This can't be undone.</p>
       <div class="modal-actions">
-        <button type="button" id="category-delete-cancel"
-          class="modal-btn modal-btn--secondary">Cancel</button>
-        <button type="button" id="category-delete-confirm"
-          class="modal-btn modal-btn--danger">Delete</button>
+        <button type="button" id="category-delete-cancel" class="modal-btn modal-btn--secondary">Cancel</button>
+        <button type="button" id="category-delete-confirm" class="modal-btn modal-btn--danger">Delete</button>
       </div>
     </div>
   </div>
@@ -643,10 +642,8 @@
       <h3 id="category-switch-title">Switch category?</h3>
       <p>Switching to <strong id="category-switch-name"></strong> will clear your selections.</p>
       <div class="modal-actions">
-        <button type="button" id="category-switch-cancel"
-          class="modal-btn modal-btn--secondary">Cancel</button>
-        <button type="button" id="category-switch-confirm"
-          class="modal-btn modal-btn--danger">Switch</button>
+        <button type="button" id="category-switch-cancel" class="modal-btn modal-btn--secondary">Cancel</button>
+        <button type="button" id="category-switch-confirm" class="modal-btn modal-btn--danger">Switch</button>
       </div>
     </div>
   </div>
@@ -668,7 +665,7 @@
   <script src="https://cdn.jsdelivr.net/npm/browser-image-compression@2.0.2/dist/browser-image-compression.js"></script>
 
   <script src="/admin/utils.js"></script>
-
+  <script src="/admin/brand-picker.js"></script>
   <script src="/admin/category-picker.js"></script>
   <script src="/admin/upload-progress.js"></script>
   <script src="/admin/color-images.js"></script>
