@@ -378,7 +378,7 @@ function renderLines(container, lines) {
   if (lines.length === 0) {
     const empty = document.createElement("p");
     empty.className = "analytics-empty-line";
-    empty.textContent = "No data yet";
+    empty.textContent = storeHasNoWebsite ? NO_WEBSITE_EMPTY_LINE : "No data yet";
     container.appendChild(empty);
     return;
   }
@@ -442,6 +442,9 @@ async function loadAnalytics() {
 
     avgSessionTime.textContent = ` ${formatTime(analytics.averageSessionTime)} `;
 
+    // The no-website check may have finished first: keep its dashes.
+    if (storeHasNoWebsite) applyNoWebsiteEmptyStates();
+
     // Only seed the chart from the summary endpoint on first load, when
     // nothing has set a period yet. If the user has already picked a
     // period via loadVisitorsOverTime (chart toggle / period selector),
@@ -464,5 +467,211 @@ async function loadAnalytics() {
   }
 }
 
+// No website yet: say so at the top, since every number on this page comes
+// from the store's website. A missing `hasWebsite` (older backend) shows nothing.
+//
+// Dismissing the card (×) hides it for NO_WEBSITE_HIDE_DAYS, per store, in
+// this browser only; meanwhile a one-line "No website yet? Contact us" link
+// stays under the title, so a mistaken click never loses the contact.
+const NO_WEBSITE_HIDE_DAYS = 30;
+
+// Without a website there's nothing to measure, so the page says so instead
+// of showing 0s and "No data yet" (which read as "nobody came").
+let storeHasNoWebsite = false;
+const NO_WEBSITE_EMPTY_LINE = "Shows up once your website is live";
+
+function applyNoWebsiteEmptyStates() {
+  totalVisitors.textContent = "—";
+  avgSessionTime.textContent = "—";
+
+  const chartEmptyTitle = visitorsEmptyState?.querySelector("h3");
+  const chartEmptyText = visitorsEmptyState?.querySelector("p");
+  if (chartEmptyTitle) chartEmptyTitle.textContent = "No website yet";
+  if (chartEmptyText) chartEmptyText.textContent = "Visitors show up here once your website is live.";
+
+  document.querySelectorAll(".analytics-empty-line").forEach((line) => {
+    line.textContent = NO_WEBSITE_EMPTY_LINE;
+  });
+}
+const noWebsiteDismissKey = (storeId) => `noWebsiteNoticeDismissed:${storeId}`;
+
+function readNoWebsiteDismissedAt(storeId) {
+  try {
+    const value = Number(localStorage.getItem(noWebsiteDismissKey(storeId)));
+    return Number.isFinite(value) ? value : 0;
+  } catch (e) {
+    return 0; // storage blocked (private mode etc.): treat as never dismissed
+  }
+}
+
+async function showNoWebsiteNotice() {
+  const notice = document.getElementById("no-website-notice");
+  const link = document.getElementById("no-website-link");
+  if (!notice || !link) return;
+  try {
+    const response = await fetch(`${API_ROOT}/auth/me`, { credentials: "include" });
+    if (!response.ok) return;
+    const store = await response.json();
+
+    if (store.hasWebsite !== false) {
+      notice.hidden = true;
+      link.hidden = true;
+      return;
+    }
+
+    storeHasNoWebsite = true;
+    applyNoWebsiteEmptyStates();
+
+    const dismissedAt = readNoWebsiteDismissedAt(store.id);
+    const stillDismissed =
+      dismissedAt > 0 && Date.now() - dismissedAt < NO_WEBSITE_HIDE_DAYS * 24 * 60 * 60 * 1000;
+
+    notice.hidden = stillDismissed;
+    link.hidden = !stillDismissed;
+
+    // onclick (not addEventListener) so calling this function again replaces
+    // the handler instead of stacking a second one.
+    const closeButton = document.getElementById("no-website-close");
+    if (!closeButton) return;
+    closeButton.onclick = async () => {
+      closeButton.onclick = null; // one dismiss per click, even if clicked fast
+      try {
+        localStorage.setItem(noWebsiteDismissKey(store.id), String(Date.now()));
+      } catch (e) {
+        // Can't remember it: the card comes back on the next visit, which is fine.
+      }
+      // The link grows in while the card closes, so the page moves once.
+      await blowAwayLikeSand(notice, link);
+      notice.hidden = true;
+      link.hidden = false;
+    };
+  } catch (error) {
+    // The notice is extra information; the page works without it.
+  }
+}
+
+// Wears the element away from left to right while small grains blow off it
+// to the right, then closes the space it took (growing `reveal`, if given,
+// into place at the same time). Resolves when it's done.
+// With "reduce motion" turned on it just fades.
+async function blowAwayLikeSand(element, reveal = null) {
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (!element.animate || reduceMotion) {
+    if (element.animate) {
+      await element.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 150 }).finished;
+    }
+    return;
+  }
+
+  const rect = element.getBoundingClientRect();
+  const sweepMs = 650;
+
+  // 1. Grains: a cloud of dots over the card. Each one leaves when the
+  //    wear-away line reaches it, drifting right and a little up.
+  const css = getComputedStyle(document.documentElement);
+  const colors = ["--accent", "--ink-faint", "--border-strong", "--accent-soft"]
+    .map((name) => css.getPropertyValue(name).trim())
+    .filter(Boolean);
+  const grainCount = Math.min(160, Math.round((rect.width * rect.height) / 380));
+
+  for (let i = 0; i < grainCount; i++) {
+    const x = Math.random() * rect.width;
+    const y = Math.random() * rect.height;
+    const size = 1.5 + Math.random() * 2.5;
+    const grain = document.createElement("span");
+    grain.className = "sand-grain";
+    grain.style.left = `${rect.left + x}px`;
+    grain.style.top = `${rect.top + y}px`;
+    grain.style.width = `${size}px`;
+    grain.style.height = `${size}px`;
+    grain.style.background = colors[i % colors.length] || "#94a3b8";
+    document.body.appendChild(grain);
+
+    const drift = 50 + Math.random() * 130;
+    const lift = -10 - Math.random() * 45;
+    grain
+      .animate(
+        [
+          { opacity: 0, transform: "translate(0, 0)" },
+          { opacity: 0.9, transform: "translate(4px, -1px)", offset: 0.15 },
+          { opacity: 0, transform: `translate(${drift}px, ${lift}px) scale(0.4)` },
+        ],
+        {
+          duration: 550 + Math.random() * 450,
+          delay: (x / rect.width) * sweepMs * 0.85,
+          easing: "cubic-bezier(.2,.6,.4,1)",
+          fill: "both",
+        },
+      )
+      .finished.then(() => grain.remove(), () => grain.remove());
+  }
+
+  // 2. The card itself wears away from left to right and drifts with them.
+  element.classList.add("is-blowing");
+  await element
+    .animate(
+      [
+        { "--sand-sweep": "-20%", filter: "blur(0)", transform: "none" },
+        { "--sand-sweep": "100%", filter: "blur(2px)", transform: "translateX(14px)" },
+      ],
+      { duration: sweepMs, easing: "ease-in" },
+    )
+    .finished.catch(() => {});
+
+  // 3. Close the gap it leaves (its height plus the page's spacing), so the
+  //    content below slides up instead of jumping. If there's an element to
+  //    reveal in its place, it grows in at the same time, with the same
+  //    timing, so the page makes one smooth move instead of up-then-down.
+  const closeTiming = { duration: 320, easing: "cubic-bezier(.4,0,.2,1)", fill: "forwards" };
+  const gap = parseFloat(getComputedStyle(element.parentElement).rowGap) || 0;
+  const styles = getComputedStyle(element);
+  const closing = element
+    .animate(
+      [
+        {
+          height: `${rect.height}px`,
+          paddingTop: styles.paddingTop,
+          paddingBottom: styles.paddingBottom,
+          marginBottom: "0px",
+          opacity: 0,
+        },
+        { height: "0px", paddingTop: "0px", paddingBottom: "0px", marginBottom: `${-gap}px`, opacity: 0, borderWidth: "0px" },
+      ],
+      closeTiming,
+    )
+    .finished.catch(() => {});
+
+  let growing = Promise.resolve();
+  if (reveal) {
+    reveal.hidden = false;
+    const revealHeight = reveal.getBoundingClientRect().height;
+    const revealGap = parseFloat(getComputedStyle(reveal.parentElement).rowGap) || 0;
+    reveal.style.overflow = "hidden";
+    const grow = reveal.animate(
+      [
+        { height: "0px", marginTop: `${-revealGap}px`, opacity: 0 },
+        { height: `${revealHeight}px`, marginTop: "0px", opacity: 0, offset: 0.5 },
+        { height: `${revealHeight}px`, marginTop: "0px", opacity: 1 },
+      ],
+      closeTiming,
+    );
+    growing = grow.finished
+      .catch(() => {})
+      .then(() => {
+        grow.cancel();
+        reveal.style.overflow = "";
+      });
+  }
+
+  await Promise.all([closing, growing]);
+
+  // The caller hides the element next; clear the animation styles so it
+  // looks normal if it's ever shown again. Grains still in the air finish
+  // their flight and remove themselves.
+  element.classList.remove("is-blowing");
+  element.getAnimations().forEach((animation) => animation.cancel());
+}
+
 loadAnalytics();
 loadActivityLogs();
+showNoWebsiteNotice();

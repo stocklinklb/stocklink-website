@@ -110,6 +110,146 @@ main {
   display: none;
 }
 
+/* "No website yet" notice at the top of the page */
+.no-website-notice {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+.no-website-notice[hidden] {
+  display: none;
+}
+.no-website-icon {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 18px;
+}
+.no-website-text {
+  flex: 1;
+  min-width: 0;
+}
+.no-website-text h2 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.no-website-text p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+.no-website-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.no-website-btn:hover {
+  background: var(--accent-hover);
+}
+.no-website-close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-faint);
+  font-size: 15px;
+  cursor: pointer;
+}
+.no-website-close:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+/* One-line reminder under the title, after the notice is dismissed */
+.hero .no-website-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: var(--ink-faint);
+}
+.hero .no-website-link[hidden] {
+  display: none;
+}
+.no-website-link i {
+  font-size: 0.75rem;
+}
+.no-website-link a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+.no-website-link a:hover {
+  text-decoration: underline;
+}
+
+/* Dismiss animation: the notice wears away from left to right while its
+   grains blow off (analytics.js animates --sand-sweep and the grains). */
+@property --sand-sweep {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -20%;
+}
+.no-website-notice.is-blowing {
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent var(--sand-sweep), #000 calc(var(--sand-sweep) + 20%));
+  mask-image: linear-gradient(to right, transparent var(--sand-sweep), #000 calc(var(--sand-sweep) + 20%));
+}
+
+/* Grains of "sand" the notice breaks into when dismissed (analytics.js) */
+.sand-grain {
+  position: fixed;
+  z-index: 50;
+  border-radius: 50%;
+  pointer-events: none;
+}
+@media (max-width: 600px) {
+  .no-website-notice {
+    position: relative;
+    flex-wrap: wrap;
+  }
+  /* Keep the close button in the corner, not on a row of its own */
+  .no-website-close {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+  }
+  .no-website-text {
+    padding-right: 28px;
+  }
+  .no-website-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
 .analytics-section {
   display: flex;
   flex-direction: column;
