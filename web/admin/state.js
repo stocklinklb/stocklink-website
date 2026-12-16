@@ -4,6 +4,13 @@
 // READEBILTY AND STATES FROM ONE
 //  SHARED PLACE.
 // ==================================
+
+const rawId = new URLSearchParams(window.location.search).get('id');
+const productId = Number(rawId);
+
+let editMode = productId ? true : false;
+
+
 const formState = {
   category: null,
   selections: {},

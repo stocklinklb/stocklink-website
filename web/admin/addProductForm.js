@@ -2,8 +2,8 @@
 // (true for 2xx): { ok: true, ...product } or { ok: false, error, code?, sku? }.
 // No toasts here - the click handler decides what the user sees.
 async function productsFetching(data) {
-  const response = await fetch(`${API_BASE}`, {
-    method: "POST",
+  const response = await fetch(editMode ? `${API_BASE}/${productId}` : `${API_BASE}`, {
+    method: editMode ? "PUT" : "POST",
     credentials: "include",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
@@ -22,7 +22,7 @@ saveProductButton.addEventListener("click", async () => {
   // duplicate products, or two overlapping updates racing each other.
   saveProductButton.disabled = true;
   const originalText = saveProductButton.textContent;
-  saveProductButton.textContent = "Saving...";
+  saveProductButton.textContent = editMode ? "Updating..." : "Saving...";
 
   try {
     const body = buildFetchBody();
@@ -33,19 +33,95 @@ saveProductButton.addEventListener("click", async () => {
       if (fetching.code === "SKU_TAKEN") {
         return showToast(`SKU "${fetching.sku}" is already used by another product.`, "error");
       }
-      return showToast(fetching.error || "Failed to save product", "error");
+      return showToast(fetching.error || (editMode ? "Failed to update product" : "Failed to save product"), "error");
     }
 
-    showToast("Product saved successfully.", "success");
-    // Only reset if the save actually succeeded.
+    showToast(editMode ? "Product updated successfully." : "Product saved successfully.", "success");
+
+    // Only reset if the save actually succeeded: a second click on Save
+    // would otherwise create the same product again.
+    editMode ? loadProductForEdit() : resetProductForm();
   } catch (error) {
     console.error("SAVE ERROR:", error);
-    showToast("Failed to save product", "error");
+    showToast(editMode ? "Failed to update product" : "Failed to save product", "error");
   } finally {
     saveProductButton.disabled = false;
     saveProductButton.textContent = originalText;
   }
 });
+
+// --- Reset button: ask first, then clear the form ---
+const resetFormModal = document.getElementById("reset-form-modal");
+
+function formHasWork() {
+  return Boolean(
+    productNameInput.value.trim() ||
+    brandSearchInput.value.trim() ||
+    warrantyInput.value.trim() ||
+    descriptionInput.value.trim() ||
+    featuredCheckBox.checked ||
+    formState.category,
+  );
+}
+
+function closeResetFormModal() {
+  resetFormModal.classList.remove("active");
+}
+
+resetProductButton.addEventListener("click", () => {
+  // Add mode with nothing filled in: nothing to lose, so no need to ask.
+  // (Edit mode always asks: the button discards changes there.)
+  if (!editMode && !formHasWork()) return;
+  resetFormModal.classList.add("active");
+});
+
+document.getElementById("reset-form-confirm").addEventListener("click", () => {
+  closeResetFormModal();
+  if (editMode) {
+    // Edit mode: go back to the product as it was last saved.
+    loadProductForEdit();
+    showToast("Changes discarded.", "success");
+    return;
+  }
+  resetProductForm();
+  showToast("Form cleared.", "success");
+});
+document.getElementById("reset-form-cancel").addEventListener("click", closeResetFormModal);
+resetFormModal.addEventListener("click", (event) => {
+  if (event.target === resetFormModal) closeResetFormModal();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && resetFormModal.classList.contains("active")) closeResetFormModal();
+});
+
+// Empties the page for the next product.
+function resetProductForm() {
+  // Basics
+  productNameInput.value = "";
+  brandSearchInput.value = "";
+  brandOption.value = "";
+  selectedBrand = "";
+  warrantyInput.value = "";
+  descriptionInput.value = "";
+  featuredCheckBox.checked = false;
+
+  // Category, selections and variants: setCategory(null) already clears
+  // the category (and its hidden input and search text), selections,
+  // variants and deleted variants, removes the field pickers and redraws.
+  setCategory(null);
+
+  // Images (for the gallery, Phase 5)
+  formState.images = [];
+  formState.deleteImagesId = [];
+
+  // Let anything listening (counters, the brand picker) see the empty values.
+  [productNameInput, descriptionInput, warrantyInput].forEach((input) =>
+    input.dispatchEvent(new Event("input")),
+  );
+  brandOption.dispatchEvent(new Event("change"));
+
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
 function buildFetchBody() {
   if (!validateProductField(productNameInput.value)) {
@@ -83,6 +159,7 @@ function buildVariantsShape() {
       price: Number(variant.price),
       stock: Number(variant.stock),
       sku: variant.sku,
+      id: variant?.id,
     };
   });
 

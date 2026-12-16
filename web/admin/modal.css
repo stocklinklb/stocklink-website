@@ -128,10 +128,24 @@ html:has(.modal-overlay.active) body {
   padding: 22px 24px 18px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
+  /* Undo the admin top bar's `header { … }` rule (shared.css), which also
+     matches a modal's <header>: it pushed the title 240px right (the
+     sidebar width) and made it sticky. */
+  margin-left: 0;
+  position: static;
+  z-index: auto;
 }
 
 .modal-header > div {
   min-width: 0;
+}
+
+/* small buttons on the right of a header, e.g. "?" + close */
+.modal-header .modal-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
 }
 
 .modal-header h2,

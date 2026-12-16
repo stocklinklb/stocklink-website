@@ -1248,11 +1248,61 @@ label.checkbox:has(input:focus-visible) {
   min-height: 0;
 }
 
-/* sections inside the body are stacked with a gap */
+/* Spacing rhythm used everywhere in this modal:
+   8px  label -> its control (and control -> its hint)
+   20px between groups
+   Phones: one column, the field editor under a divider line.
+   Wide screens: the category on the left, a thin vertical line, the
+   field being built on the right - the modal's height is the taller
+   column instead of both stacked, so it fits without scrolling. */
 .category-modal-body {
   display: flex;
   flex-direction: column;
-  gap: 22px;
+  gap: 20px;
+  padding: 24px 28px;
+}
+
+/* left column: category name + its fields */
+.category-modal-col {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (min-width: 760px) {
+  .category-modal-box.modal {
+    max-width: 860px;
+  }
+
+  .category-modal-body {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+    align-items: stretch;
+    column-gap: 0;
+  }
+
+  .category-modal-col {
+    padding-right: 28px;
+  }
+
+  /* the Fields group takes the rest of the column's height */
+  .category-modal-col .category-fields-group {
+    flex: 1;
+    min-height: 0;
+  }
+
+  #category-fields-list {
+    flex: 1;
+    min-height: 0;
+    max-height: 360px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .category-values-list {
+    max-height: 112px;
+  }
 }
 
 .category-modal-body::-webkit-scrollbar {
@@ -1339,12 +1389,18 @@ label.checkbox:has(input:focus-visible) {
   display: none;
 }
 
-/* ---- Field type selector ---- */
+/* ---- Field type selector ----
+   A compact two-option toggle; the chosen type's explanation is one line
+   under it (.category-type-hint) instead of inside each option. */
 
 .category-type-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-md);
+  background: var(--adm-surface-muted, var(--surface-muted));
 }
 
 .category-type-option {
@@ -1364,66 +1420,57 @@ label.checkbox:has(input:focus-visible) {
 }
 
 .category-type-card {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-height: 82px;
-  padding: 14px 42px 14px 14px;
-  border: 1.5px solid var(--adm-border);
-  border-radius: var(--adm-radius-md);
-  background: var(--adm-surface);
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: var(--adm-radius-sm);
+  background: transparent;
   transition:
-    border-color 0.15s var(--adm-ease),
     background-color 0.15s var(--adm-ease),
-    box-shadow 0.15s var(--adm-ease);
+    box-shadow 0.15s var(--adm-ease),
+    color 0.15s var(--adm-ease);
 }
 
 .category-type-card strong {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--adm-ink);
-}
-
-.category-type-card span {
-  font-size: 12px;
-  line-height: 1.45;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--adm-ink-soft);
 }
 
-.category-type-card::after {
-  content: "";
-  position: absolute;
-  top: 14px;
-  right: 14px;
-  width: 16px;
-  height: 16px;
-  box-sizing: border-box;
-  border: 2px solid var(--adm-border-strong);
-  border-radius: 50%;
-  transition:
-    border-color 0.15s var(--adm-ease),
-    background 0.15s var(--adm-ease);
+/* the explanation lives in .category-type-hint now */
+.category-type-card span {
+  display: none;
 }
 
-.category-type-option:hover .category-type-card {
-  border-color: var(--adm-ink-faint);
+.category-type-option:hover .category-type-card strong {
+  color: var(--adm-ink);
 }
 
 .category-type-option input:checked+.category-type-card {
-  border-color: var(--adm-accent);
-  background: var(--adm-accent-soft);
-  box-shadow: 0 0 0 3px var(--adm-accent-ring);
+  background: var(--adm-surface);
+  box-shadow: var(--adm-shadow-sm, 0 1px 2px rgba(15, 23, 42, 0.08));
 }
 
-.category-type-option input:checked+.category-type-card::after {
-  border-color: var(--adm-accent);
-  background: radial-gradient(circle, var(--adm-accent) 40%, transparent 45%);
+.category-type-option input:checked+.category-type-card strong {
+  color: var(--adm-accent);
 }
 
 .category-type-option input:focus-visible+.category-type-card {
-  border-color: var(--adm-accent);
   box-shadow: 0 0 0 3px var(--adm-accent-ring);
+}
+
+.category-type-hint {
+  margin: 0;
+}
+
+.category-type-hint [data-type-hint] {
+  display: none;
+}
+
+.category-modal-field:has(input[value="SELECT"]:checked) [data-type-hint="SELECT"],
+.category-modal-field:has(input[value="WRITABLE"]:checked) [data-type-hint="WRITABLE"] {
+  display: inline;
 }
 
 /* ---- Values ---- */
@@ -1439,26 +1486,28 @@ label.checkbox:has(input:focus-visible) {
   min-width: 0;
 }
 
+/* outlined, like the modal's secondary buttons: a black button here was the
+   loudest thing in the modal for the smallest action */
 .category-value-add {
   flex: 0 0 auto;
   height: 44px;
   padding: 0 18px;
-  border: none;
+  border: 1px solid var(--adm-border-strong);
   border-radius: var(--adm-radius-md);
-  background: var(--adm-ink);
-  color: var(--adm-surface);
+  background: var(--adm-surface);
+  color: var(--adm-ink);
   font-size: 13.5px;
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
   transition:
-    opacity 0.15s var(--adm-ease),
-    transform 0.15s var(--adm-ease);
+    background-color 0.15s var(--adm-ease),
+    border-color 0.15s var(--adm-ease);
 }
 
 .category-value-add:hover {
-  opacity: 0.88;
-  transform: translateY(-1px);
+  background: var(--adm-surface-muted);
+  border-color: var(--adm-ink-faint);
 }
 
 .category-value-add:active {
@@ -1490,6 +1539,9 @@ label.checkbox:has(input:focus-visible) {
 .category-values-list:empty::before,
 #category-fields-list:empty::before {
   display: block;
+  /* `* { box-sizing }` doesn't reach ::before: without this, padding and
+     border are added on top of 100% and the box overflows the modal. */
+  box-sizing: border-box;
   width: 100%;
   padding: 12px 14px;
   border: 1px dashed var(--adm-border-strong);
@@ -1502,11 +1554,21 @@ label.checkbox:has(input:focus-visible) {
 }
 
 .category-values-list:empty::before {
-  content: "No values added yet.";
+  content: "No values yet.";
+  padding: 9px 14px;
 }
 
+/* Empty fields list: a calm placeholder that fills the left column, so the
+   two sides feel balanced instead of the left one ending early. */
 #category-fields-list:empty::before {
-  content: "No fields added yet.";
+  content: "No fields yet. Add the first one, like Color or Storage.";
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 120px;
+  height: 100%;
+  padding: 20px;
+  background: var(--adm-surface-soft);
 }
 
 .category-chip {
@@ -1575,19 +1637,41 @@ label.checkbox:has(input:focus-visible) {
     box-shadow 0.15s var(--adm-ease);
 }
 
-#category-fields-list>.category-fields-list>span {
+/* name on top, "Selectable · 3 values" under it */
+.category-field-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   min-width: 0;
+}
+
+.category-field-info strong,
+.category-field-info span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.category-field-info strong {
   font-size: 13.5px;
   font-weight: 600;
   color: var(--adm-ink);
 }
 
+.category-field-info span {
+  font-size: 12px;
+  color: var(--adm-ink-faint);
+}
+
 #category-fields-list>.category-fields-list:hover {
   border-color: var(--adm-border-strong);
   background: var(--adm-surface-soft);
+}
+
+/* the field currently open in the editor */
+#category-fields-list>.category-fields-list.is-editing {
+  border-color: var(--adm-accent);
+  background: var(--adm-accent-soft);
 }
 
 #category-fields-list>.category-fields-list:focus-within {
@@ -1603,33 +1687,45 @@ label.checkbox:has(input:focus-visible) {
 
 /* ---- Field editor ---- */
 
+/* No box of its own: separated from the left column by one thin line
+   (under it on phones, beside it on wide screens). */
 .category-field-editor {
-  padding: 18px;
-  border: 1px solid var(--adm-border);
-  border-radius: var(--adm-radius-lg);
-  background: var(--adm-surface-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+  padding-top: 20px;
+  border-top: 1px solid var(--adm-border);
+}
+
+@media (min-width: 760px) {
+  .category-field-editor {
+    padding: 0 0 0 28px;
+    border-top: 0;
+    border-left: 1px solid var(--adm-border);
+  }
 }
 
 .category-field-editor-title {
-  margin: 0 0 18px;
-  font-size: 14px;
+  margin: 0;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--adm-ink);
 }
 
-.category-field-editor .category-modal-field+.category-modal-field {
-  margin-top: 18px;
-}
-
+/* buttons sit at the bottom of the column, level with the left side */
 .category-field-editor-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--adm-border);
+  margin-top: auto;
+}
+
+/* "Cancel edit" only shows while a field is being edited (JS) */
+.category-modal-cancel.is-hidden {
+  display: none;
 }
 
 /* ---- Field editor buttons (footer buttons use .modal-btn) ---- */
@@ -1647,20 +1743,18 @@ label.checkbox:has(input:focus-visible) {
     transform 0.15s var(--adm-ease);
 }
 
+/* Softer than the footer's "Create category", which is the main action */
 .category-field-save {
-  min-height: 42px;
-  padding: 10px 20px;
-  border: none;
-  background: var(--adm-accent);
-  color: #fff;
+  min-height: 40px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  background: var(--adm-accent-soft);
+  color: var(--adm-accent);
   font-weight: 700;
-  box-shadow: var(--adm-shadow-sm);
 }
 
 .category-field-save:hover {
-  background: var(--adm-accent-dark);
-  box-shadow: var(--adm-shadow-md);
-  transform: translateY(-1px);
+  border-color: var(--adm-accent);
 }
 
 .category-field-save:active {
@@ -1675,8 +1769,8 @@ label.checkbox:has(input:focus-visible) {
 }
 
 .category-modal-cancel {
-  min-height: 42px;
-  padding: 10px 18px;
+  min-height: 40px;
+  padding: 9px 16px;
   border: 1px solid var(--adm-border-strong);
   background: var(--adm-surface);
   color: var(--adm-ink);
@@ -2093,15 +2187,7 @@ label.checkbox:has(input:focus-visible) {
 @media (max-width: 640px) {
 
   .category-modal-body {
-    gap: 20px;
-  }
-
-  .category-type-options {
-    grid-template-columns: 1fr;
-  }
-
-  .category-field-editor {
-    padding: 16px;
+    padding: 20px;
   }
 
   .category-field-editor-actions {

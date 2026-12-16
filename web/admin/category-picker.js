@@ -130,8 +130,17 @@ function renderList(fields) {
     row.setAttribute("data-field", field.name);
     row.dataset.index = index;
 
-    const name = document.createElement("span");
+    // Name, and under it what kind of field it is: "Selectable · 3 values"
+    const info = document.createElement("div");
+    info.className = "category-field-info";
+    const name = document.createElement("strong");
     name.textContent = field.name;
+    const meta = document.createElement("span");
+    const valueCount = Array.isArray(field.values) ? field.values.length : 0;
+    meta.textContent = `${field.type === "WRITABLE" ? "Writable" : "Selectable"} · ${valueCount} ${valueCount === 1 ? "value" : "values"}`;
+    info.append(name, meta);
+
+    if (index === editingFieldIndex) row.classList.add("is-editing");
 
     const buttonEdit = document.createElement("button");
     const buttonDelete = document.createElement("button");
@@ -145,7 +154,7 @@ function renderList(fields) {
     buttonEdit.className = "category-edit-btn";
     buttonDelete.className = "category-delete-btn";
 
-    row.append(name, buttonEdit, buttonDelete);
+    row.append(info, buttonEdit, buttonDelete);
     categoryFieldList.appendChild(row);
   });
 }
@@ -175,6 +184,9 @@ categoryFieldList.addEventListener("click", (e) => {
 
     values = [...field.values];
     renderValues();
+    setFieldEditorMode(true);
+    renderList(fields); // highlights the row being edited
+    fieldNameInput.focus();
   }
 
   if (deleteBtn) {
@@ -218,6 +230,16 @@ function resetFieldSelection() {
   values = [];
   editingFieldIndex = null;
   renderValues();
+  setFieldEditorMode(false);
+  renderList(fields); // drops the "being edited" highlight
+}
+
+// The editor says whether it's adding a new field or editing one, and
+// only offers "Cancel edit" while editing.
+function setFieldEditorMode(isEditing) {
+  document.getElementById("field-editor-title").textContent = isEditing ? "Edit field" : "New field";
+  fieldSaveBtn.textContent = isEditing ? "Save field" : "Add field";
+  fieldCancel.classList.toggle("is-hidden", !isEditing);
 }
 
 fieldCancel.addEventListener("click", resetFieldSelection);
@@ -696,4 +718,51 @@ async function loadCategories() {
   }
 }
 
-loadCategories();
+const categoriesLoaded = loadCategories();
+// =========================================================
+// "?" GUIDE: walks through the category modal step by step
+// (guide-tour.js). Steps whose element is hidden are skipped.
+// =========================================================
+const CATEGORY_GUIDE_STEPS = [
+  {
+    target: "#category-name-input",
+    enterNext: true, // Enter here would otherwise submit the whole form
+    title: "Name the category",
+    text: "The kind of product it's for, like Phones, Cases or Chargers.",
+  },
+  {
+    target: "#field-name-input",
+    enterNext: true,
+    title: "Add a field",
+    text: "A field is something that changes between versions of a product: Color, Storage, Size.",
+  },
+  {
+    target: ".category-type-options",
+    title: "Selectable or writable?",
+    text: "Selectable: you pick from your list. Writable: you can type any value, and your list is just suggestions.",
+  },
+  {
+    target: ".category-value-row",
+    title: "Add its values",
+    text: "Type a value and press Enter. Paste a list like \"Black, White, Blue\" to add several at once.",
+  },
+  {
+    target: "#field-save-btn",
+    title: "Add the field",
+    text: "It moves to the list on the left. Do the same for every field this category needs.",
+  },
+  {
+    target: "#category-fields-list",
+    title: "Your fields",
+    text: "Each field shows its type and how many values it has. Use the pencil to change one and the bin to remove it.",
+  },
+  {
+    target: "#category-modal-submit",
+    title: "Save the category",
+    text: "When your fields are ready, save it. It's then selected for this product straight away.",
+  },
+];
+
+document.getElementById("category-modal-help")?.addEventListener("click", () => {
+  window.startGuideTour?.(CATEGORY_GUIDE_STEPS);
+});

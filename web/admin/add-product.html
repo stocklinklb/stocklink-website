@@ -495,15 +495,24 @@
           <p>Group product attributes (fields) under a category such as Clothes or Phones.</p>
         </div>
 
-        <button type="button" class="category-modal-close modal-close" id="category-modal-close" aria-label="Close">
-          &times;
-        </button>
+        <div class="modal-header-actions">
+          <button type="button" class="tour-help-btn" id="category-modal-help" aria-label="Show me how this works"
+            title="Show me how this works">
+            <i class="fa-regular fa-circle-question" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="category-modal-close modal-close" id="category-modal-close" aria-label="Close">
+            &times;
+          </button>
+        </div>
       </header>
 
       <form class="category-modal-form" id="category-form" novalidate>
 
         <!-- Body -->
         <div class="category-modal-body modal-body">
+
+          <!-- Left column (two columns on wide screens): the category itself -->
+          <div class="category-modal-col">
 
           <!-- Category name -->
           <div class="category-modal-field">
@@ -519,7 +528,7 @@
           </div>
 
           <!-- Fields already added -->
-          <div class="category-modal-field">
+          <div class="category-modal-field category-fields-group">
             <span class="category-modal-label">
               Fields
               <span class="required">*</span>
@@ -530,7 +539,9 @@
             <p class="category-modal-error" id="category-fields-error" role="alert"></p>
           </div>
 
-          <!-- Field editor (builds one field at a time) -->
+          </div>
+
+          <!-- Right column: field editor (builds one field at a time) -->
           <div class="category-field-editor" id="category-field-editor">
             <h3 class="category-field-editor-title" id="field-editor-title">New field</h3>
 
@@ -571,6 +582,12 @@
                 </label>
 
               </div>
+
+              <!-- One line explaining the chosen type (CSS shows the matching one) -->
+              <p class="category-modal-hint category-type-hint">
+                <span data-type-hint="SELECT">Choose from a fixed list of values.</span>
+                <span data-type-hint="WRITABLE">Type any value, with your list as suggestions.</span>
+              </p>
             </div>
 
             <!-- Field values -->
@@ -587,7 +604,7 @@
               </div>
 
               <p class="category-modal-hint">
-                Selectable fields need at least one value. Paste a comma-separated list to add several at once.
+                Press Enter to add one, or paste a comma-separated list.
               </p>
 
               <div class="category-values-list" id="category-values-list"></div>
@@ -647,6 +664,19 @@
       </div>
     </div>
   </div>
+
+  <!-- Reset button: confirm before clearing the whole form -->
+  <div id="reset-form-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="reset-form-title">
+    <div class="modal modal--sm modal--confirm">
+      <div class="modal-icon modal-icon--danger"><i class="fa-solid fa-triangle-exclamation"></i></div>
+      <h3 id="reset-form-title">Clear the form?</h3>
+      <p id="reset-form-text">Everything you've filled in for this product will be removed. This can't be undone.</p>
+      <div class="modal-actions">
+        <button type="button" id="reset-form-cancel" class="modal-btn modal-btn--secondary">Cancel</button>
+        <button type="button" id="reset-form-confirm" class="modal-btn modal-btn--danger">Clear</button>
+      </div>
+    </div>
+  </div>
   <script src="https://unpkg.com/papaparse@5.4.1/papaparse.min.js"></script>
   <script src="/admin/state.js"></script>
   <script src="/admin/dom.js"></script>
@@ -666,11 +696,13 @@
 
   <script src="/admin/utils.js"></script>
   <script src="/admin/brand-picker.js"></script>
+  <script src="/admin/guide-tour.js"></script>
   <script src="/admin/category-picker.js"></script>
   <script src="/admin/upload-progress.js"></script>
   <script src="/admin/color-images.js"></script>
   <script src="/admin/addProductForm.js"></script>
   <script src="/admin/variant-field-renderer.js"></script>
+  <script src="/admin/edit-product.js"></script>
 </body>
 
 </html>
