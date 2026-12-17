@@ -37,7 +37,7 @@ const brandOption = document.getElementById("brand");
 const colorSearchInput = document.getElementById("color-search-input");
 const colorSearchDropdown = document.getElementById("color-search-dropdown");
 const colorChipsContainer = document.getElementById("color-options");
-const colorImagesContainer = document.getElementById("color-images-container");
+const imagesContainer = document.getElementById("images-container");
 
 // --- Specifications ---
 const specificationsContainer = document.getElementById(

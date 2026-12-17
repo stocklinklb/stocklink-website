@@ -877,39 +877,26 @@ label.checkbox:has(input:focus-visible) {
    7. PRODUCT PHOTOS + COLOR BUILDER
    =========================================================== */
 
-#color-images-container {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 20px;
-}
-
-#color-images-container:empty {
-  display: none;
-}
-
-.color-image-box {
-  padding: 20px;
-  border: 1px solid var(--adm-border);
-  border-radius: var(--adm-radius-lg);
-  background: var(--adm-surface-soft);
-  transition:
-    border-color 0.2s var(--adm-ease),
-    box-shadow 0.2s var(--adm-ease);
-}
-
-.color-image-box:hover {
-  border-color: var(--adm-accent);
-  box-shadow: var(--adm-shadow-md);
-}
-
-.color-image-box h4 {
+/* One upload area for the whole product: a hint + button bar, then the photos. */
+.image-box {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.image-upload-bar {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 14px;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--adm-ink);
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.image-upload-hint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--adm-ink-soft);
 }
 
 .color-circle,
@@ -929,64 +916,81 @@ label.checkbox:has(input:focus-visible) {
   vertical-align: middle;
 }
 
+/* Secondary button: Save stays the only solid blue button on the page. */
 .file-upload-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 8px;
   width: fit-content;
-  margin: 10px 0;
-  padding: 11px 18px;
+  padding: 9px 14px;
+  border: 1px solid var(--adm-border-strong);
   border-radius: var(--adm-radius-sm);
-  background: var(--adm-accent);
-  color: #fff;
+  background: var(--adm-surface);
+  color: var(--adm-ink);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
   transition:
     background 0.15s var(--adm-ease),
-    transform 0.15s var(--adm-ease);
+    border-color 0.15s var(--adm-ease),
+    box-shadow 0.15s var(--adm-ease);
+}
+
+.file-upload-btn i {
+  font-size: 12px;
+  color: var(--adm-ink-soft);
 }
 
 .file-upload-btn:hover {
-  background: var(--adm-accent-dark);
-  transform: translateY(-1px);
+  background: var(--adm-surface-muted);
+  border-color: var(--adm-ink-faint);
 }
 
+/* The input stays focusable (Tab + Enter opens the picker), just invisible. */
 .file-upload-btn input {
-  display: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
 }
 
+.file-upload-btn:focus-within {
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 3px var(--adm-accent-ring);
+}
+
+/* Photo grid: every photo the same size, the cover first.
+   position: relative so a removed photo can fade out in place (glideCards). */
 .selected-images {
+  position: relative;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
   gap: 12px;
 }
 
+.selected-images:empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 116px;
+  border: 1px dashed var(--adm-border-strong);
+  border-radius: var(--adm-radius-md);
+}
+
+.selected-images:empty::before {
+  content: "No photos yet";
+  font-size: 13px;
+  color: var(--adm-ink-faint);
+}
+
+/* A photo tile: just the photo, no frame around it. */
 .image-card {
   position: relative;
-  width: 100%;
   min-width: 0;
-  padding: 8px;
-  border: 1px solid var(--adm-border);
   border-radius: var(--adm-radius-md);
-  background: var(--adm-surface);
-  transition:
-    box-shadow 0.15s ease,
-    opacity 0.15s ease;
-}
-
-.image-card.dragging {
-  z-index: 3;
-  opacity: 0.85;
-  box-shadow: 0 12px 24px rgba(0, 0, 0, 0.18);
-  pointer-events: none;
-  cursor: grabbing;
-}
-
-.drag-handle {
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
 }
 
 .image-card img {
@@ -994,72 +998,169 @@ label.checkbox:has(input:focus-visible) {
   width: 100%;
   aspect-ratio: 1;
   object-fit: contain;
-  border-radius: var(--adm-radius-sm);
+  border: 1px solid var(--adm-border);
+  border-radius: inherit;
   background: var(--adm-surface-soft);
+  transition:
+    border-color 0.15s var(--adm-ease),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s var(--adm-ease);
 }
 
+.image-card:hover img {
+  border-color: var(--adm-border-strong);
+}
+
+/* The file name isn't useful (R2 names are random); the tag goes here later. */
 .image-card p {
-  margin: 8px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  color: var(--adm-ink-soft);
+  display: none;
 }
 
-.delete-image-btn,
-.cover-star-btn {
+/* "Cover" label on the cover photo, bottom left. */
+.image-card:has(.cover-star-btn.is-cover)::after {
+  content: "Cover";
   position: absolute;
-  top: 6px;
+  left: 10px;
+  bottom: 10px;
   z-index: 2;
-  width: 24px;
-  height: 24px;
+  padding: 3px 9px;
+  border-radius: var(--adm-radius-pill);
+  background: rgba(17, 24, 39, 0.72);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 16px;
+  pointer-events: none;
+}
+
+/* While dragging, the card trails the mouse a little (transition on the
+   transform the drag code sets) instead of being glued to it. */
+.image-card.dragging {
+  z-index: 3;
+  opacity: 0.95;
+  pointer-events: none;
+  cursor: grabbing;
+  transition:
+    transform 0.14s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.15s ease;
+}
+
+/* A removed photo fading out on top of the grid; it can't be clicked. */
+.image-card.is-leaving {
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* Picked up: the photo lifts slightly. */
+.image-card.dragging img {
+  transform: scale(1.04);
+  box-shadow: var(--adm-shadow-lg);
+}
+
+/* Small white controls on the photo: star + remove top right, handle bottom right. */
+.delete-image-btn,
+.cover-star-btn,
+.drag-handle {
+  position: absolute;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0;
-  border: none;
-  border-radius: 50%;
-  font-size: 14px;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-sm);
+  background: var(--adm-surface);
+  color: var(--adm-ink-soft);
+  font-size: 12px;
   line-height: 1;
+  box-shadow: var(--adm-shadow-sm);
   cursor: pointer;
-}
-
-.delete-image-btn {
-  right: 6px;
-  background: var(--danger-fill);
-  color: #fff;
-  font-weight: 700;
-  transition: background 0.15s var(--adm-ease);
-}
-
-.delete-image-btn:hover {
-  background: #b91c1c;
-}
-
-.cover-star-btn {
-  left: 6px;
-  background: rgba(17, 24, 39, 0.5);
-  color: rgba(255, 255, 255, 0.9);
   transition:
     background 0.15s var(--adm-ease),
     color 0.15s var(--adm-ease),
-    transform 0.15s var(--adm-ease);
+    border-color 0.15s var(--adm-ease),
+    opacity 0.15s var(--adm-ease);
 }
 
-.cover-star-btn:hover {
-  background: rgba(17, 24, 39, 0.7);
-  transform: scale(1.08);
+.delete-image-btn {
+  top: 8px;
+  right: 8px;
+  font-size: 13px;
 }
 
-.cover-star-btn.is-cover {
-  background: #fef3c7;
-  color: #f59e0b;
-  box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35);
+.cover-star-btn {
+  top: 8px;
+  right: 42px;
 }
 
-.cover-star-btn.is-cover:hover {
-  background: #fde68a;
+.drag-handle {
+  right: 8px;
+  bottom: 8px;
+  font-size: 14px;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.delete-image-btn:hover {
+  border-color: var(--adm-danger);
+  color: var(--adm-danger);
+}
+
+.cover-star-btn:hover,
+.drag-handle:hover {
+  color: var(--adm-ink);
+  border-color: var(--adm-border-strong);
+}
+
+/* The cover has its label instead of a star, and always stays first. */
+.cover-star-btn.is-cover,
+.image-card:has(.cover-star-btn.is-cover) .drag-handle {
+  display: none;
+}
+
+.delete-image-btn:focus-visible,
+.cover-star-btn:focus-visible {
+  outline: 2px solid var(--adm-accent);
+  outline-offset: 2px;
+}
+
+/* Dragging shouldn't select text or start the browser's own image drag. */
+.selected-images,
+body:has(.image-card.dragging) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.image-card img {
+  -webkit-user-drag: none;
+}
+
+/* While a photo is being dragged the card ignores the pointer, so the
+   whole page shows the closed hand until it's dropped. */
+.drag-handle:active,
+body:has(.image-card.dragging),
+body:has(.image-card.dragging) * {
+  cursor: grabbing !important;
+}
+
+/* Mouse users: controls show on hover. Touch screens keep them visible. */
+@media (hover: hover) {
+  .image-card .delete-image-btn,
+  .image-card .cover-star-btn,
+  .image-card .drag-handle {
+    opacity: 0;
+  }
+
+  .image-card:hover .delete-image-btn,
+  .image-card:hover .cover-star-btn,
+  .image-card:hover .drag-handle,
+  .image-card .delete-image-btn:focus-visible,
+  .image-card .cover-star-btn:focus-visible {
+    opacity: 1;
+  }
 }
 
 /* ---- Dynamic color builder ---- */
@@ -2283,9 +2384,44 @@ label.checkbox:has(input:focus-visible) {
     padding: 0 14px;
   }
 
-  #color-images-container,
+  /* Three per row on phones, upload button full width. */
   .selected-images {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .file-upload-btn {
+    width: 100%;
+  }
+
+  /* Smaller photo controls so they don't cover the small tiles. */
+  .delete-image-btn,
+  .cover-star-btn,
+  .drag-handle {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .delete-image-btn {
+    top: 5px;
+    right: 5px;
+  }
+
+  .cover-star-btn {
+    top: 5px;
+    left: 5px;
+    right: auto;
+  }
+
+  .drag-handle {
+    right: 5px;
+    bottom: 5px;
+  }
+
+  .image-card:has(.cover-star-btn.is-cover)::after {
+    left: 6px;
+    bottom: 6px;
   }
 }
 

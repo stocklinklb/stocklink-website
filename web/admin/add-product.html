@@ -381,7 +381,23 @@
         <section class="product-images-section">
           <h3>Product Photos</h3>
 
-          <div id="color-images-container"></div>
+          <div id="images-container">
+            <div class="image-box">
+              <div class="image-upload-bar">
+                <p class="image-upload-hint">
+                  The first photo is the cover. Drag photos to change their order.
+                </p>
+
+                <label class="file-upload-btn">
+                  <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                  Choose Images
+                  <input type="file" multiple accept="image/*" class="image-input">
+                </label>
+              </div>
+
+              <div class="selected-images"></div>
+            </div>
+          </div>
           <div class="product-actions">
             <button type="button" id="reset-product-btn" class="reset-btn">
               Reset
@@ -514,30 +530,30 @@
           <!-- Left column (two columns on wide screens): the category itself -->
           <div class="category-modal-col">
 
-          <!-- Category name -->
-          <div class="category-modal-field">
-            <label for="category-name-input">
-              Category name
-              <span class="required">*</span>
-            </label>
+            <!-- Category name -->
+            <div class="category-modal-field">
+              <label for="category-name-input">
+                Category name
+                <span class="required">*</span>
+              </label>
 
-            <input type="text" id="category-name-input" name="category-name" placeholder="e.g. Clothes, Phones, Shoes"
-              maxlength="60" autocomplete="off" />
+              <input type="text" id="category-name-input" name="category-name" placeholder="e.g. Clothes, Phones, Shoes"
+                maxlength="60" autocomplete="off" />
 
-            <p class="category-modal-error" id="category-name-error" role="alert"></p>
-          </div>
+              <p class="category-modal-error" id="category-name-error" role="alert"></p>
+            </div>
 
-          <!-- Fields already added -->
-          <div class="category-modal-field category-fields-group">
-            <span class="category-modal-label">
-              Fields
-              <span class="required">*</span>
-            </span>
+            <!-- Fields already added -->
+            <div class="category-modal-field category-fields-group">
+              <span class="category-modal-label">
+                Fields
+                <span class="required">*</span>
+              </span>
 
-            <div class="category-fields-list" id="category-fields-list"></div>
+              <div class="category-fields-list" id="category-fields-list"></div>
 
-            <p class="category-modal-error" id="category-fields-error" role="alert"></p>
-          </div>
+              <p class="category-modal-error" id="category-fields-error" role="alert"></p>
+            </div>
 
           </div>
 

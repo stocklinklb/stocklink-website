@@ -113,6 +113,7 @@ function resetProductForm() {
   // Images (for the gallery, Phase 5)
   formState.images = [];
   formState.deleteImagesId = [];
+  renderSelectedImages(); // clear the cards from the page too
 
   // Let anything listening (counters, the brand picker) see the empty values.
   [productNameInput, descriptionInput, warrantyInput].forEach((input) =>

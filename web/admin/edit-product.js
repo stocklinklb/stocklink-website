@@ -37,6 +37,19 @@ function renderEditMode(data) {
     showToast("This product's category couldn't be found.", "error");
   }
   // Clears selections/variants and draws the category's field pickers.
+  const imagesfromBackdn = data.productImages.map((image) => { return { ...image, existing: true, localId: makeLocalId() } })
+  // The server keeps the cover flag and the order separately, so the cover
+  // can come back in any slot. Put it first, like setCoverImage does.
+  const coverIndex = imagesfromBackdn.findIndex((image) => image.isCover);
+  if (coverIndex > 0) {
+    const [cover] = imagesfromBackdn.splice(coverIndex, 1);
+    imagesfromBackdn.unshift(cover);
+  }
+  formState.images = imagesfromBackdn;
+  // Fresh load (first open or Discard): nothing is queued for deletion.
+  formState.deleteImagesId = [];
+
+  renderSelectedImages();
   setCategory(neededCategory);
 
   productNameInput.value = data.name ?? "";

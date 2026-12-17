@@ -23,8 +23,8 @@ document.addEventListener("pointerdown", (e) => {
   startingY = e.clientY;
 
   draggedCardElement = draggedElement.closest(".image-card");
-  const target = colorImages[draggedCardElement.dataset.color].find((image) => image.localId === draggedCardElement.dataset.localId);
-  if(target?.isCover === true){
+  const target = formState.images.find((image) => image.localId === draggedCardElement.dataset.localId);
+  if (target?.isCover === true) {
     return;
   }
   draggedImageLocalId = draggedCardElement.dataset.localId;
@@ -32,6 +32,7 @@ document.addEventListener("pointerdown", (e) => {
   draggedCardElement.classList.add("dragging");
   draggedElement.setPointerCapture(e.pointerId);
 });
+
 document.addEventListener("pointermove", (e) => {
   if (!draggedImageLocalId) return;
   let distanceX = e.clientX - startingX;
@@ -41,7 +42,7 @@ document.addEventListener("pointermove", (e) => {
 
 document.addEventListener("pointerup", (e) => {
   if (!draggedImageLocalId) return;
-  
+
   const cardUnderPointer = document
     .elementFromPoint(e.clientX, e.clientY)
     ?.closest(".image-card");
@@ -50,12 +51,12 @@ document.addEventListener("pointerup", (e) => {
     endDrag()
     return;
   }
-  
+
   const color = cardUnderPointer.dataset.color;
   const cardLocalId = cardUnderPointer.dataset.localId;
 
-  const images = colorImages[color];
-  if (!images) {
+  const images = formState.images;
+  if (images.length === 0) {
     endDrag()
     return;
   }
@@ -65,24 +66,43 @@ document.addEventListener("pointerup", (e) => {
   );
   const dropIndex = images.findIndex((image) => image.localId === cardLocalId);
 
-  if (draggedIndex !== -1 && dropIndex !== -1 && dropIndex !== 0) {
+  // Never drop onto the cover: it always stays first. Checked by isCover,
+  // not by index 0, so it holds even if the cover isn't in slot 0.
+  const droppedOnCover = images[dropIndex]?.isCover === true;
+
+  if (draggedIndex !== -1 && dropIndex !== -1 && !droppedOnCover) {
     const [movedImage] = images.splice(draggedIndex, 1);
     images.splice(dropIndex, 0, movedImage);
     renderSelectedImages(color);
   }
   endDrag()
 });
-document.addEventListener("pointercancel" , (e) => {
+
+document.addEventListener("pointercancel", (e) => {
   endDrag();
 })
+
 function endDrag() {
   if (draggedCardElement) {
-    draggedCardElement.style.transform = "";
-    draggedCardElement.classList.remove("dragging");
+    const card = draggedCardElement;
+    const wasAt = card.style.transform;
+    card.style.transform = "";
+    card.classList.remove("dragging");
+
+    // Dropped where nothing changes (outside, or on the cover): slide back
+    // home instead of jumping. After a real drop the card was rebuilt, so
+    // this old one isn't on the page anymore and glideCards moves the new one.
+    if (card.isConnected && wasAt && !prefersLessMotion()) {
+      card.animate([{ transform: wasAt }, { transform: "none" }], {
+        duration: GLIDE_MS,
+        easing: GLIDE_EASE,
+      });
+    }
   }
   draggedImageLocalId = null;
   draggedCardElement = null;
 }
+
 function saveImageOrder(color) {
   const colorImage = colorImages[color];
   colorImage.forEach((image, index) => {
@@ -100,77 +120,6 @@ function saveImageOrder(color) {
       console.error("Failed to save image order:", err);
       showToast("Could not save image order", "error");
     });
-  });
-}
-function renderColorImageUpload(colors) {
-  if (!colorImagesContainer) return;
-
-  // remove colors that are no longer selected
-  [...colorImagesContainer.children].forEach((box) => {
-    const color = box.dataset.colorBox;
-
-    if (!colors.some((c) => c.name === color)) {
-      delete colorImages[color];
-      box.remove();
-    }
-  });
-
-  // create missing colors only
-  colors.forEach((color) => {
-    const existing = colorImagesContainer.querySelector(
-      `[data-color-box="${color.name}"]`,
-    );
-
-    if (existing) return;
-
-    colorImages[color.name] ??= [];
-
-    const box = document.createElement("div");
-
-    box.className = "color-image-box";
-
-    box.dataset.colorBox = color.name;
-    const hex = getColorHex(color.name);
-    box.innerHTML = `
-
-<h4>
-  <span 
-    class="color-dot-preview" 
-    style="background:${getColorHex(color.name)}">
-  </span>
-
-  ${escapeHtml(color.name)}
-</h4>
-
-<label class="file-upload-btn">
-
-  Choose Images
-
-  <input
-    type="file"
-    multiple
-    accept="image/*"
-    class="color-image-input"
-    data-color="${escapeHtml(color.name)}"
-  >
-
-</label>
-
-<div class="selected-images"></div>
-
-`;
-
-    colorImagesContainer.appendChild(box);
-  });
-
-  // restore previews
-  // BUG FIX: this was passing the whole `color` object ({id, name}) into
-  // renderSelectedImages(), which builds a selector like
-  // `[data-color-box="${color}"]` expecting a plain string. An object
-  // stringifies to "[object Object]", so the selector matched nothing and
-  // previously uploaded photos silently never rendered.
-  colors.forEach((color) => {
-    renderSelectedImages(color.name);
   });
 }
 
@@ -317,80 +266,6 @@ function ensureCompressUiStyle() {
   document.head.appendChild(style);
 }
 
-function renderSelectedImages(color) {
-  ensureCompressUiStyle();
-
-  const box = document.querySelector(`[data-color-box="${color}"]`);
-
-  if (!box) return;
-
-  const container = box.querySelector(".selected-images");
-
-  container.innerHTML = "";
-
-  colorImages[color].forEach((image) => {
-    const card = document.createElement("div");
-
-    card.className = "image-card";
-    card.dataset.color = color;
-    card.dataset.localId = image.localId;
-
-    // While compressing, image.file is still null - preview from the
-    // original (uncompressed) file instead so something shows up
-    // immediately rather than a blank card until compression finishes.
-    const previewSourceFile = image.file || image.rawFile;
-
-    const displayName = image.existing
-      ? image.url.split("/").pop()
-      : (image.file || image.rawFile).name;
-
-    card.innerHTML = `
-   
-      <button
-        class="delete-image-btn"
-        data-color="${color}"
-        data-local-id="${image.localId}">
-        ×
-      </button>
-
-      <button
-        class="cover-star-btn ${image.isCover ? "is-cover" : ""}"
-        data-color="${color}"
-        data-local-id="${image.localId}"
-        title="${image.isCover ? "Cover image" : "Set as cover image"}"
-        aria-pressed="${image.isCover ? "true" : "false"}">
-        ${image.isCover ? "★" : "☆"}
-      </button>
-
-      <img src="${
-        image.existing
-          ? image.url.startsWith("http")
-            ? image.url
-            : API_ROOT + image.url
-          : (image.previewUrl ??= URL.createObjectURL(previewSourceFile))
-      }">
-
-      ${
-        image.compressing
-          ? `
-            <div class="compress-overlay">
-              <div class="compress-bar-bg">
-                <div class="compress-bar" style="width:${image.compressProgress}%"></div>
-              </div>
-              <span class="compress-label">Compressing ${image.compressProgress}%</span>
-            </div>
-          `
-          : ""
-      }
-
-      <p>${escapeHtml(displayName)}</p>
-      <div class="drag-handle" data-color="${color}" data-local-id="${image.localId}">⠿</div>
-
-    `;
-
-    container.appendChild(card);
-  });
-}
 
 // Marks a single image as the cover for its color, un-marking whichever
 // image previously held that spot. Looks the image up by its stable
@@ -402,9 +277,9 @@ function renderSelectedImages(color) {
 // Newly-selected-but-not-yet-uploaded images just carry the flag in
 // local state; uploadColorImages() below reads it off and tells the
 // server which one to mark as cover at upload time.
-function setCoverImage(color, localId) {
-  const images = colorImages[color];
-  if (!images) return;
+function setCoverImage(image, localId) {
+  const images = formState.images;
+  if (images.length === 0) return;
 
   const target = images.find((image) => image.localId === localId);
   if (!target) return;
@@ -412,9 +287,9 @@ function setCoverImage(color, localId) {
   images.forEach((image) => {
     image.isCover = image.localId === localId;
   });
-  const [movedItem] = images.splice(imageIndex,1);
+  const [movedItem] = images.splice(imageIndex, 1);
   images.unshift(movedItem)
-  renderSelectedImages(color);
+  renderSelectedImages(image);
 
   if (target.existing) {
     fetch(
@@ -434,7 +309,7 @@ document.addEventListener("click", (e) => {
   const starBtn = e.target.closest(".cover-star-btn");
   if (!starBtn) return;
 
-  setCoverImage(starBtn.dataset.color, starBtn.dataset.localId);
+  setCoverImage(starBtn.dataset.id, starBtn.dataset.localId);
 });
 
 // Queues an already-uploaded image for deletion on the server. Called from
@@ -455,14 +330,180 @@ async function deleteRemovedImages() {
   deletedImages.length = 0;
 }
 
+// ---- Gallery movement ----
+// renderSelectedImages() rebuilds every card, so without this each change
+// (drop, new cover, delete) makes the photos jump. We remember where each
+// card was before the render, then slide it from there to its new spot.
+
+const GLIDE_MS = 280;
+const GLIDE_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+
+function prefersLessMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// Where a card sits inside the grid. Measured from the grid's corner, not
+// the screen, so a page scroll in between (e.g. the page got shorter after
+// a delete) doesn't look like every card moved.
+function positionInGrid(card, container) {
+  const cardRect = card.getBoundingClientRect();
+  const gridRect = container.getBoundingClientRect();
+  return {
+    left: cardRect.left - gridRect.left,
+    top: cardRect.top - gridRect.top,
+    width: cardRect.width,
+  };
+}
+
+// localId -> { el, pos } for every card on screen right now.
+function getCardPositions(container) {
+  const positions = new Map();
+  container.querySelectorAll(".image-card:not(.is-leaving)").forEach((card) => {
+    positions.set(card.dataset.localId, {
+      el: card,
+      pos: positionInGrid(card, container),
+    });
+  });
+  return positions;
+}
+
+function glideCards(container, before) {
+  if (before.size === 0 || prefersLessMotion()) return;
+
+  const stillHere = new Set();
+
+  container.querySelectorAll(".image-card").forEach((card) => {
+    const old = before.get(card.dataset.localId);
+    stillHere.add(card.dataset.localId);
+
+    // New photo: fade in.
+    if (!old) {
+      card.animate(
+        [{ opacity: 0, transform: "scale(0.94)" }, { opacity: 1, transform: "none" }],
+        { duration: GLIDE_MS, easing: GLIDE_EASE },
+      );
+      return;
+    }
+
+    // Same photo, new spot: start where it was, slide to where it is now.
+    const now = positionInGrid(card, container);
+    const dx = old.pos.left - now.left;
+    const dy = old.pos.top - now.top;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+
+    card.animate(
+      [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "none" }],
+      { duration: GLIDE_MS, easing: GLIDE_EASE },
+    );
+  });
+
+  // Removed photo: put the old card back where it was for a moment and fade it out.
+  before.forEach(({ el, pos }, localId) => {
+    if (stillHere.has(localId)) return;
+
+    el.classList.remove("dragging");
+    el.classList.add("is-leaving");
+    Object.assign(el.style, {
+      position: "absolute",
+      left: `${pos.left}px`,
+      top: `${pos.top}px`,
+      width: `${pos.width}px`,
+      transform: "",
+    });
+    container.appendChild(el);
+
+    el.animate(
+      [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(0.92)" }],
+      { duration: 200, easing: "ease-in" },
+    ).finished.then(() => el.remove());
+  });
+}
+
+function renderSelectedImages(image) {
+  ensureCompressUiStyle();
+
+
+  const container = document.querySelector(".selected-images");
+
+  // Where every card is before we rebuild them (see glideCards).
+  const positionsBefore = getCardPositions(container);
+
+  container.innerHTML = "";
+
+  formState.images.forEach((image) => {
+    const card = document.createElement("div");
+
+    card.className = "image-card";
+    card.dataset.id = image.id;
+    card.dataset.localId = image.localId;
+
+    // While compressing, image.file is still null - preview from the
+    // original (uncompressed) file instead so something shows up
+    // immediately rather than a blank card until compression finishes.
+    const previewSourceFile = image.file || image.rawFile;
+
+    const displayName = image.existing
+      ? image.url.split("/").pop()
+      : (image.file || image.rawFile).name;
+
+    card.innerHTML = `
+   
+      <button
+        class="delete-image-btn"
+        data-id="${image.id}"
+        data-local-id="${image.localId}"
+        title="Remove photo"
+        aria-label="Remove photo">
+        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+      </button>
+
+      <button
+        class="cover-star-btn ${image.isCover ? "is-cover" : ""}"
+        data-id="${image.id}"
+        data-local-id="${image.localId}"
+        title="${image.isCover ? "Cover image" : "Set as cover image"}"
+        aria-pressed="${image.isCover ? "true" : "false"}">
+        <i class="${image.isCover ? "fa-solid" : "fa-regular"} fa-star" aria-hidden="true"></i>
+      </button>
+
+      <img src="${image.existing
+        ? image.url.startsWith("http")
+          ? image.url
+          : API_ROOT + image.url
+        : (image.previewUrl ??= URL.createObjectURL(previewSourceFile))
+      }">
+
+      ${image.compressing
+        ? `
+            <div class="compress-overlay">
+              <div class="compress-bar-bg">
+                <div class="compress-bar" style="width:${image.compressProgress}%"></div>
+              </div>
+              <span class="compress-label">Compressing ${image.compressProgress}%</span>
+            </div>
+          `
+        : ""
+      }
+
+      <p>${escapeHtml(displayName)}</p>
+      <div class="drag-handle" data-id="${image.id}" data-local-id="${image.localId}">⠿</div>
+
+    `;
+
+    container.appendChild(card);
+  });
+
+  glideCards(container, positionsBefore);
+}
+
 document.addEventListener("click", (e) => {
   const deleteBtn = e.target.closest(".delete-image-btn");
   if (!deleteBtn) return;
 
-  const color = deleteBtn.dataset.color;
+
   const localId = deleteBtn.dataset.localId;
 
-  const images = colorImages[color];
+  const images = formState.images;
   const index = images.findIndex((image) => image.localId === localId);
   if (index === -1) return;
 
@@ -471,7 +512,7 @@ document.addEventListener("click", (e) => {
   // Existing image in the database - queue it for deletion (see
   // deleteRemovedImages above) rather than deleting it immediately.
   if (image.existing) {
-    deletedImages.push(image.id);
+    formState.deleteImagesId.push(image.id);
   }
 
   // Revoke the blob URL before dropping the reference, so the browser can
@@ -483,7 +524,7 @@ document.addEventListener("click", (e) => {
   // Remove locally
   images.splice(index, 1);
 
-  renderSelectedImages(color);
+  renderSelectedImages(image);
 });
 
 function loadExistingImages(colors) {
