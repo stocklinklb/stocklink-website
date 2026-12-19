@@ -57,13 +57,27 @@
    the page underneath, mostly noticeable on phones.
    - overflow:hidden on html + body stops the page scrolling
    - scrollbar-gutter keeps the scrollbar's space on desktop, so the page
-     doesn't jump sideways when the scrollbar disappears
+     doesn't jump sideways when the scrollbar disappears. It's on ALL the
+     time: reserving it only while a dialog is open made short pages (no
+     scrollbar) jump 15px left on open.
+   - the overlay can't cover that reserved strip, so the html background
+     (what shows through it) is dimmed to the same shade with the overlay
    - overscroll-behavior stops a scroll inside the modal from "chaining"
      to the page once the modal reaches its top or bottom
    Works for every .modal-overlay, so no JS changes are needed. */
+html {
+  scrollbar-gutter: stable;
+  transition: background-color 0.2s var(--adm-ease);
+}
+
 html:has(.modal-overlay.active) {
   overflow: hidden;
-  scrollbar-gutter: stable;
+  /* --overlay laid over --bg */
+  background-color: color-mix(in srgb, rgb(15, 23, 42) 45%, var(--bg));
+}
+
+html[data-theme="dark"]:has(.modal-overlay.active) {
+  background-color: color-mix(in srgb, #000 48%, var(--bg));
 }
 
 html:has(.modal-overlay.active) body {
