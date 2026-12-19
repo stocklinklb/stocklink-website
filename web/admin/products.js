@@ -276,11 +276,7 @@ function applyInitialStockFilter() {
 const BACKEND_URL = "https://stocklink-demo-production.up.railway.app";
 
 function getMainImage(product) {
-  const images = product.colors?.flatMap((color) => color.images || []) || [];
-
-  const cover = images.find((image) => image.isCover);
-
-  const image = cover || images[0];
+  const image = product.productImages?.[0];
 
   if (!image?.url) {
     return "/default.jpg";
@@ -312,7 +308,7 @@ function flattenVariants(products) {
       productId: product.id,
       name: product.name,
       brand: product.brand,
-      category: product.category,
+      category: product.categoryName,
       image: getMainImage(product),
       createdAt: product.createdAt,
       sku: variant.sku,
@@ -619,11 +615,10 @@ function renderTable(rows) {
           <td data-label="Category">${escapeHtml(row.category || "—")}</td>
           <td data-label="Price">$${row.price}</td>
           <td data-label="Stock">${row.stock}</td>
-          <td data-label="Status">${
-            isArchived
-              ? `<span class="status archived"><i class="fa-solid fa-box-archive"></i>Archived</span>`
-              : `<span class="status ${status.cls}">${status.label}</span>`
-          }</td>
+          <td data-label="Status">${isArchived
+          ? `<span class="status archived"><i class="fa-solid fa-box-archive"></i>Archived</span>`
+          : `<span class="status ${status.cls}">${status.label}</span>`
+        }</td>
           <td data-label="Actions" class="actions-cell">
             <button class="action-btn" data-action="edit" data-row-id="${rowId}"><i class="fa-solid fa-pen"></i></button>
             <button class="action-btn" data-action="archive" data-row-id="${rowId}" title="${isArchived ? "Unarchive" : "Archive"}"><i class="fa-solid fa-box${isArchived ? "-open" : ""}"></i></button>
@@ -689,14 +684,14 @@ function createBrandFilter() {
   );
   brandMenu.innerHTML = brands.length
     ? brands
-        .map(
-          (brand) => `
+      .map(
+        (brand) => `
             <label>
                 <input type="checkbox" value="${escapeHtml(brand)}">
                 ${escapeHtml(brand)}
             </label>`,
-        )
-        .join("")
+      )
+      .join("")
     : `<p class="empty-note">No brands found.</p>`;
 }
 
@@ -706,14 +701,14 @@ function createCategoryFilter() {
   );
   categoryMenu.innerHTML = categories.length
     ? categories
-        .map(
-          (category) => `
+      .map(
+        (category) => `
             <label>
                 <input type="checkbox" value="${escapeHtml(category)}">
                 ${escapeHtml(category)}
             </label>`,
-        )
-        .join("")
+      )
+      .join("")
     : `<p class="empty-note">No categories found.</p>`;
 }
 
