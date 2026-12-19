@@ -103,24 +103,114 @@ function endDrag() {
   draggedCardElement = null;
 }
 
-function saveImageOrder(color) {
-  const colorImage = colorImages[color];
-  colorImage.forEach((image, index) => {
-    if (!image.existing) return;
+// Uploads every photo that isn't on the server yet, in ONE request.
+// targetProductId: the product to attach them to. In edit mode that's
+// productId from the URL; after creating a new product it's the id the
+// create response sent back (productId is null in add mode).
+// Returns { ok: true } when there was nothing to send or it worked,
+// otherwise { ok: false, error }.
+async function updateImages(targetProductId) {
+  // 1. Big files are still being compressed in the background and their
+  //    `file` is null until that finishes. Wait for all of them first.
+  if (pendingCompressions.size) {
+    await Promise.all(pendingCompressions);
+  }
 
-    fetch(
-      `${API_BASE.replace("/products", "")}/upload/product-images/${image.id}/order`,
+  // 2. Only the new photos, in the order the user arranged them.
+  const newImages = formState.images.filter((image) => !image.existing);
+  if (newImages.length === 0) return { ok: true };
+
+  // 3. Files go as FormData (multipart), not JSON. The route reads:
+  //    images     -> the files (field name must be "images")
+  //    tags       -> JSON list, one entry per file (null = no tag)
+  //    coverIndex -> which file in THIS batch is the cover, if any
+  const formData = new FormData();
+  newImages.forEach((image) => formData.append("images", image.file));
+  formData.append("tags", JSON.stringify(newImages.map((image) => image.tag ?? null)));
+  
+  const coverIndex = newImages.findIndex((image) => image.isCover);
+  if (coverIndex !== -1) formData.append("coverIndex", String(coverIndex));
+
+  // 4. Progress window (upload-progress.js): one row per photo.
+  //    fetch() can't report upload progress, so this goes through
+  //    xhrUploadFormData (XMLHttpRequest) instead.
+  const rows = newImages.map((image, i) => ({
+    name: `${i + 1}. ${image.file.name}`, // numbered: two photos can share a name
+    totalBytes: image.file.size,
+  }));
+  showUploadProgress(rows);
+
+  try {
+    const xhr = await xhrUploadFormData(
+      `${API_ROOT}/upload/product-images/${targetProductId}`,
+      formData,
+      (loaded, total) => showPhotoProgress(rows, loaded, total),
+    );
+    rows.forEach((row) => completeUploadProgress(row.name));
+
+    const data = JSON.parse(xhr.responseText);
+
+    newImages.forEach((image, i) => {
+      image.id = data.savedImages[i].id;
+      image.url = data.savedImages[i].url; // an existing photo is drawn from its url
+      image.existing = true;
+    })
+    return { ok: true, savedImages: data.savedImages };
+  } catch (error) {
+    console.error("Image upload failed:", error);
+    rows.forEach((row) => errorUploadProgress(row.name));
+    return { ok: false, error: error.body?.error || "Couldn't upload the photos." };
+  }
+}
+
+// All photos go in ONE request, so the browser only reports bytes sent for
+// the whole request. The files are sent in order, so each photo's bar is
+// filled from its own slice of those bytes (scaled, since the request also
+// carries a little extra: the tags and the separators between files).
+function showPhotoProgress(rows, loaded, total) {
+  const photosBytes = rows.reduce((sum, row) => sum + row.totalBytes, 0);
+  const sentPhotoBytes = total > 0 ? (loaded / total) * photosBytes : 0;
+
+  let sliceStart = 0;
+  rows.forEach((row) => {
+    const sent = Math.min(Math.max(sentPhotoBytes - sliceStart, 0), row.totalBytes);
+    updateUploadProgress(row.name, sent, row.totalBytes);
+    sliceStart += row.totalBytes;
+  });
+
+  // Everything sent: the server is now resizing + storing the photos.
+  if (total > 0 && loaded >= total) setUploadProcessing();
+}
+
+// Sends the full photo order in one request: every photo's id, in the
+// order shown on screen. Runs last on Save (after upload + delete), so
+// every photo has an id and the list matches what the server has.
+async function saveImageOrder(productId) {
+  // No photos: nothing to order (the route answers 404 on an empty list).
+  if (formState.images.length === 0) return { ok: true };
+
+  const imagesIds = formState.images.map((image) => image.id);
+
+  try {
+    const response = await fetch(
+      `${API_ROOT}/upload/product-images/${productId}/order`,
       {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ order: index }),
         credentials: "include",
+        body: JSON.stringify({ imagesIds }),
       },
-    ).catch((err) => {
-      console.error("Failed to save image order:", err);
-      showToast("Could not save image order", "error");
-    });
-  });
+    );
+
+    if (!response.ok) {
+      const json = await response.json().catch(() => ({}));
+      return { ok: false, error: json.error || "Couldn't save the photo order." };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error("Image order failed:", error);
+    return { ok: false, error: "Couldn't save the photo order." };
+  }
 }
 
 const COMPRESSION_THRESHOLD_BYTES = 1024 * 1024; // 1MB
@@ -166,22 +256,16 @@ async function compressImageFile(file, onProgress) {
 const pendingCompressions = new Set();
 
 document.addEventListener("change", (e) => {
-  if (!e.target.classList.contains("color-image-input")) return;
-
-  const color = e.target.dataset.color;
+  if (!e.target.classList.contains("image-input")) return;
 
   const files = Array.from(e.target.files);
-
-  if (!colorImages[color]) {
-    colorImages[color] = [];
-  }
 
   // Push entries and render immediately (synchronously) rather than
   // awaiting compression first - small/skipped files show right away,
   // and large ones show their preview + a progress bar instead of the
   // whole picker appearing frozen until every file finishes compressing.
   files.forEach((file) => {
-    const isFirstImageForColor = colorImages[color].length === 0;
+    const isFirstImageForColor = formState.images.length === 0;
     const needsCompression = file.size > COMPRESSION_THRESHOLD_BYTES;
 
     const entry = {
@@ -197,12 +281,12 @@ document.addEventListener("change", (e) => {
       compressProgress: 0,
     };
 
-    colorImages[color].push(entry);
+    formState.images.push(entry);
 
     if (needsCompression) {
       const job = compressImageFile(file, (percent) => {
         entry.compressProgress = percent;
-        renderSelectedImages(color);
+        renderSelectedImages();
       }).then((compressedFile) => {
         // Drop the raw-file preview blob once the real one is ready, so
         // a 20MB original isn't held in memory for the rest of the
@@ -214,7 +298,7 @@ document.addEventListener("change", (e) => {
         entry.file = compressedFile;
         entry.rawFile = null;
         entry.compressing = false;
-        renderSelectedImages(color);
+        renderSelectedImages();
       });
 
       pendingCompressions.add(job);
@@ -222,7 +306,7 @@ document.addEventListener("change", (e) => {
     }
   });
 
-  renderSelectedImages(color);
+  renderSelectedImages();
 });
 
 let compressUiStyleInjected = false;
@@ -277,7 +361,38 @@ function ensureCompressUiStyle() {
 // Newly-selected-but-not-yet-uploaded images just carry the flag in
 // local state; uploadColorImages() below reads it off and tells the
 // server which one to mark as cover at upload time.
-function setCoverImage(image, localId) {
+// Tells the server which photo is the cover. Save calls it with the first
+// photo (the cover is always kept first). By then every photo is uploaded,
+// so it has an id. No photo, or one not on the server: nothing to send.
+async function setCoverImage(image) {
+  if (!image?.existing) return { ok: true };
+
+  try {
+    const response = await fetch(
+      `${API_ROOT}/upload/product-images/${image.id}/cover`,
+      {
+        method: "PUT",
+        credentials: "include",
+      },
+    );
+
+    if (!response.ok) {
+      const json = await response.json().catch(() => ({}));
+      return { ok: false, error: json.error || "Couldn't set the cover photo." };
+    }
+    return { ok: true };
+  } catch (error) {
+    console.error("Failed to set cover image:", error);
+    return { ok: false, error: "Couldn't set the cover photo." };
+  }
+}
+
+document.addEventListener("click", (e) => {
+  const starBtn = e.target.closest(".cover-star-btn");
+  if (!starBtn) return;
+
+  const localId = starBtn.dataset.localId;
+
   const images = formState.images;
   if (images.length === 0) return;
 
@@ -287,47 +402,42 @@ function setCoverImage(image, localId) {
   images.forEach((image) => {
     image.isCover = image.localId === localId;
   });
+
   const [movedItem] = images.splice(imageIndex, 1);
   images.unshift(movedItem)
-  renderSelectedImages(image);
-
-  if (target.existing) {
-    fetch(
-      `${API_BASE.replace("/products", "")}/upload/product-images/${target.id}/cover`,
-      {
-        method: "PUT",
-        credentials: "include",
-      },
-    ).catch((error) => {
-      console.error("Failed to set cover image:", error);
-      showToast("Could not update cover image", "error");
-    });
-  }
-}
-
-document.addEventListener("click", (e) => {
-  const starBtn = e.target.closest(".cover-star-btn");
-  if (!starBtn) return;
-
-  setCoverImage(starBtn.dataset.id, starBtn.dataset.localId);
+  renderSelectedImages();
 });
 
 // Queues an already-uploaded image for deletion on the server. Called from
 // saveProduct() after the product save succeeds, so a cancelled edit (form
 // reset, navigating away without saving) doesn't orphan-delete photos the
 // admin only removed locally.
+// Deletes the saved photos the user removed, one request each.
+// A 404 counts as done: the photo is already gone, which is what we want
+// (e.g. on a second Save after a first one failed halfway).
 async function deleteRemovedImages() {
-  for (const id of deletedImages) {
-    await fetch(
-      `${API_BASE.replace("/products", "")}/upload/product-images/${id}`,
-      {
-        method: "DELETE",
-        credentials: "include",
-      },
-    );
+  for (const imageId of formState.deleteImagesId) {
+    try {
+      const response = await fetch(
+        `${API_ROOT}/upload/product-images/${imageId}`,
+        {
+          method: "DELETE",
+          credentials: "include",
+        },
+      );
+
+      if (!response.ok && response.status !== 404) {
+        const json = await response.json().catch(() => ({}));
+        return { ok: false, error: json.error || "Couldn't delete the removed photos." };
+      }
+    } catch (error) {
+      console.error("Failed to delete image:", error);
+      return { ok: false, error: "Couldn't delete the removed photos." };
+    }
   }
 
-  deletedImages.length = 0;
+  formState.deleteImagesId = [];
+  return { ok: true };
 }
 
 // ---- Gallery movement ----
@@ -442,12 +552,13 @@ function renderSelectedImages(image) {
     // immediately rather than a blank card until compression finishes.
     const previewSourceFile = image.file || image.rawFile;
 
-    const displayName = image.existing
-      ? image.url.split("/").pop()
-      : (image.file || image.rawFile).name;
+    // The name of the picked file, or the last part of the url for a photo
+    // loaded from the server. Never throws if both are missing.
+    const displayName =
+      previewSourceFile?.name || image.url?.split("/").pop() || "Photo";
 
     card.innerHTML = `
-   
+      <div class="image-photo">
       <button
         class="delete-image-btn"
         data-id="${image.id}"
@@ -487,7 +598,9 @@ function renderSelectedImages(image) {
 
       <p>${escapeHtml(displayName)}</p>
       <div class="drag-handle" data-id="${image.id}" data-local-id="${image.localId}">⠿</div>
+      </div>
 
+      <div class="image-tags" data-local-id="${image.localId}">${htmlForDropDown(image.tag)}</div>
     `;
 
     container.appendChild(card);
@@ -540,6 +653,13 @@ function loadExistingImages(colors) {
   });
 }
 
+
+
+
+
+
+
+
 // Wraps a single color's upload in a plain XMLHttpRequest instead of
 // fetch(). fetch() only exposes progress on the *response* body (via its
 // ReadableStream), never on the outgoing request - there's no way to know
@@ -561,7 +681,15 @@ function xhrUploadFormData(url, formData, onProgress) {
       if (xhr.status >= 200 && xhr.status < 300) {
         resolve(xhr);
       } else {
-        reject(new Error(`Upload failed with status ${xhr.status}`));
+        // Keep the server's answer so the caller can show its message.
+        const error = new Error(`Upload failed with status ${xhr.status}`);
+        error.status = xhr.status;
+        try {
+          error.body = JSON.parse(xhr.responseText);
+        } catch {
+          error.body = null;
+        }
+        reject(error);
       }
     });
 

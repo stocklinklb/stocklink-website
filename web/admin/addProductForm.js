@@ -36,6 +36,38 @@ saveProductButton.addEventListener("click", async () => {
       return showToast(fetching.error || (editMode ? "Failed to update product" : "Failed to save product"), "error");
     }
 
+    const tagsResult = await saveImageTags();
+    if (!tagsResult.ok) {
+      return showToast(tagsResult.error, "error");
+    }
+    const imagesResult = await updateImages(fetching.id);
+    console.log(imagesResult)
+    if (!imagesResult.ok) {
+      return showToast(imagesResult.error, "error");
+    }
+    const deleteResult = await deleteRemovedImages();
+    if (!deleteResult.ok) {
+      return showToast(deleteResult.error, "error")
+    }
+    // The cover is always kept first. No photos: setCoverImage gets
+    // undefined and sends nothing.
+    const coverResult = await setCoverImage(formState.images[0]);
+    if (!coverResult.ok) {
+      return showToast(coverResult.error, "error")
+    }
+    const imageOrder = await saveImageOrder(fetching.id);
+    if (!imageOrder.ok) {
+      return showToast(imageOrder.error, "error")
+    }
+
+    if (!editMode) {
+      editMode = true;
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", fetching.id)
+      window.history.pushState({}, "", url);
+      window.location.reload();
+    }
+
     showToast(editMode ? "Product updated successfully." : "Product saved successfully.", "success");
 
     // Only reset if the save actually succeeded: a second click on Save

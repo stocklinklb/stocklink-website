@@ -231,5 +231,6 @@ function refresh(newFieldId) {
 
   syncFieldSelections();
   renderVariants(formState.variants, activeFields, removedCount);
+  renderSelectedImages();
 }
 

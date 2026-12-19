@@ -37,7 +37,8 @@ function renderEditMode(data) {
     showToast("This product's category couldn't be found.", "error");
   }
   // Clears selections/variants and draws the category's field pickers.
-  const imagesfromBackdn = data.productImages.map((image) => { return { ...image, existing: true, localId: makeLocalId() } })
+  const imagesfromBackdn = data.productImages.map((image) => { return { ...image, oldTag: image.tag, existing: true, localId: makeLocalId() } })
+
   // The server keeps the cover flag and the order separately, so the cover
   // can come back in any slot. Put it first, like setCoverImage does.
   const coverIndex = imagesfromBackdn.findIndex((image) => image.isCover);

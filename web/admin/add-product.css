@@ -1011,13 +1011,25 @@ label.checkbox:has(input:focus-visible) {
   border-color: var(--adm-border-strong);
 }
 
-/* The file name isn't useful (R2 names are random); the tag goes here later. */
+/* The photo + its controls. They're positioned from this box, so the tags
+   under the photo don't push them down. */
+.image-photo {
+  position: relative;
+  border-radius: inherit;
+}
+
+/* Tags under the photo (image-tags.js). No tags: takes no space. */
+.image-tags:empty {
+  display: none;
+}
+
+/* The file name isn't useful (R2 names are random). */
 .image-card p {
   display: none;
 }
 
 /* "Cover" label on the cover photo, bottom left. */
-.image-card:has(.cover-star-btn.is-cover)::after {
+.image-photo:has(.cover-star-btn.is-cover)::after {
   content: "Cover";
   position: absolute;
   left: 10px;
@@ -2419,7 +2431,7 @@ body:has(.image-card.dragging) * {
     bottom: 5px;
   }
 
-  .image-card:has(.cover-star-btn.is-cover)::after {
+  .image-photo:has(.cover-star-btn.is-cover)::after {
     left: 6px;
     bottom: 6px;
   }
