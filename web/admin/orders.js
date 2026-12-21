@@ -259,14 +259,7 @@ function gatherOrderInformations() {
 // ============================================
 async function loadProducts() {
   try {
-    const MAX_PRODUCTS_TO_LOAD = 1000;
-    const response = await fetch(`${API}?limit=${MAX_PRODUCTS_TO_LOAD}`, {
-      credentials: "include",
-    });
-    if (!response.ok) throw new Error("Failed to fetch products");
-
-    const result = await response.json();
-    allProducts = Array.isArray(result) ? result : result.data;
+    allProducts = await fetchAllProducts();
 
     allVariants = allProducts.flatMap((product) =>
       (product.variants || []).map((variant) => ({
@@ -275,7 +268,7 @@ async function loadProducts() {
         status: product.status,
         price: variant.price,
         stock: variant.stock,
-        displayName: `${product.name} - ${variant.options?.color || "Variant"} - ${variant.options?.storage || "Variant"} - ${variant.options?.condition || "Variant"} - ($${variant.price})`,
+        displayName: [product.name, variantOptionsLabel(product, variant), formatMoney(variant.price)].filter(Boolean).join(" - "),
       })),
     );
   } catch (error) {
@@ -490,6 +483,37 @@ async function loadQuickStats() {
   }
 }
 
+// Profit has three meanings: a number (0 or a loss included), null when a cost
+// is missing, and undefined when this person isn't allowed to see it.
+function showProfit(element, profit, unknownText) {
+  const isKnown = typeof profit === "number";
+  const isLoss = isKnown && profit < 0;
+  element.textContent = isKnown
+    ? `${isLoss ? "-" : ""}${formatMoney(Math.abs(profit), { cents: true })}`
+    : unknownText;
+  element.classList.toggle("is-loss", isLoss);
+}
+
+function renderProfitCard({ profit, sold, missingProfitCount = 0 }) {
+  const profitCard = document.getElementById("profitCard");
+  const profitNote = document.getElementById("profitNote");
+  const canSeeProfit = profit !== undefined;
+
+  profitCard.hidden = !canSeeProfit;
+  profitCard.parentElement.classList.toggle("has-profit", canSeeProfit);
+  if (!canSeeProfit) return;
+
+  // No sold order has a known profit: "$0.00" would be a lie
+  const nothingKnown = sold > 0 && missingProfitCount >= sold;
+  showProfit(document.getElementById("totalProfit"), nothingKnown ? null : profit, "—");
+
+  profitNote.hidden = missingProfitCount === 0;
+  profitNote.textContent =
+    missingProfitCount === 1
+      ? "1 sold order not counted, cost missing"
+      : `${missingProfitCount} sold orders not counted, cost missing`;
+}
+
 function renderQuickStats(orders) {
   const formatted = orders.revenue.toLocaleString("en-US", {
     style: "currency",
@@ -500,6 +524,7 @@ function renderQuickStats(orders) {
   pendingOrders.textContent = orders.pending;
   soldOrders.textContent = orders.sold;
   totalOrders.textContent = orders.total;
+  renderProfitCard(orders);
 }
 
 // ============================================
@@ -612,8 +637,8 @@ function renderOrders(orders) {
                     <span class="order-buyer-phone">${escapeHTML(order.buyerPhone)}</span>
                   </td>
                   <td data-label="Source"><span class="source-tag">${escapeHTML(order.source)}</span></td>
-                  <td class="order-item-count" data-label="Items">${order.items?.length ?? 0} items</td>
-                  <td class="order-total" data-label="Total">$${Number(order.total || 0).toFixed(2)}</td>
+                  <td class="order-item-count" data-label="Items">${order.items?.length ?? 0} ${order.items?.length === 1 ? "item" : "items"}</td>
+                  <td class="order-total" data-label="Total">${formatMoney(order.total || 0, { cents: true })}</td>
                   <td data-label="Status"><span class="status-badge ${escapeHTML(order.status)}">${escapeHTML(order.status)}</span></td>
                   <td class="order-date" data-label="Date">${formatDate(order.startDate)}</td>
                   <td class="col-actions" data-label="">
@@ -706,17 +731,20 @@ async function openOrderDetail(orderId) {
             <span class="detail-item-options">${escapeHTML(formatOptions(item.variantOptions))}</span>
           </td>
           <td>${item.quantity}</td>
-          <td>$${Number(item.unitPrice * item.quantity).toFixed(2)}</td>
+          <td>${formatMoney(item.unitPrice * item.quantity, { cents: true })}</td>
         </tr>`;
       })
       .join("");
 
     document.getElementById("detailSubtotal").textContent =
-      `$${Number(order.subtotal).toFixed(2)}`;
+      formatMoney(order.subtotal, { cents: true });
     document.getElementById("detailDiscount").textContent =
-      `$${Number(order.discount).toFixed(2)}`;
+      formatMoney(order.discount, { cents: true });
     document.getElementById("detailTotal").textContent =
-      `$${Number(order.total).toFixed(2)}`;
+      formatMoney(order.total, { cents: true });
+
+    document.getElementById("detailProfitRow").hidden = order.profit === undefined;
+    showProfit(document.getElementById("detailProfit"), order.profit, "Unknown, a cost is missing");
 
     const isSold = order.status === "sold";
     detailEditBtn.style.display = isSold ? "none" : "";
@@ -780,8 +808,8 @@ function fillReceipt(order) {
           ${escapeHTML(item.productName)}${options ? `<br><small>${escapeHTML(options)}</small>` : ""}
         </td>
         <td>${item.quantity}</td>
-        <td>$${Number(item.unitPrice).toFixed(2)}</td>
-        <td>$${Number(item.unitPrice * item.quantity).toFixed(2)}</td>
+        <td>${formatMoney(item.unitPrice, { cents: true })}</td>
+        <td>${formatMoney(item.unitPrice * item.quantity, { cents: true })}</td>
       </tr>`;
     })
     .join("");
@@ -799,11 +827,11 @@ function fillReceipt(order) {
     `Items (${itemCount})`;
 
   document.getElementById("receiptSubtotal").textContent =
-    `$${Number(order.subtotal).toFixed(2)}`;
+    formatMoney(order.subtotal, { cents: true });
   document.getElementById("receiptDiscount").textContent =
-    `-$${Number(order.discount).toFixed(2)}`;
+    `-${formatMoney(order.discount, { cents: true })}`;
   document.getElementById("receiptTotal").textContent =
-    `$${Number(order.total).toFixed(2)}`;
+    formatMoney(order.total, { cents: true });
 
   // Faux barcode number — just the order number's digits,
   // padded/grouped so it reads like a real barcode caption.
@@ -986,7 +1014,7 @@ function addItemRowFromOrderItem(item) {
   itemRow.dataset.selectedVariantId = item.variantId;
   itemRow.dataset.unitPrice = item.unitPrice;
 
-  const lineTotal = (item.unitPrice * item.quantity).toFixed(2);
+  const lineTotal = formatMoney(item.unitPrice * item.quantity, { cents: true });
   const displayName = `${item.productName} - ${formatOptions(item.variantOptions)}`;
 
   itemRow.innerHTML = `
@@ -995,7 +1023,7 @@ function addItemRowFromOrderItem(item) {
       <div class="variant-search-results"></div>
     </div>
     <input type="number" class="item-qty-input" min="1" value="${item.quantity}" />
-    <div class="item-line-total">$${lineTotal}</div>
+    <div class="item-line-total">${lineTotal}</div>
     <button type="button" class="remove-item-btn" aria-label="Remove item">
       <i class="fa-solid fa-xmark"></i>
     </button>
@@ -1156,7 +1184,7 @@ orderItemsList.addEventListener("click", (e) => {
 
   variantSearchInput.value = selectedVariant.displayName;
   const total = selectedVariant.price * Number(itemQuantity.value);
-  variantPriceTotal.textContent = `$${total.toFixed(2)}`;
+  variantPriceTotal.textContent = formatMoney(total, { cents: true });
   calculateSubtotal();
   checkRowStock(itemRow);
   result.closest(".variant-search-results").classList.remove("active");
@@ -1170,7 +1198,7 @@ orderItemsList.addEventListener("change", (e) => {
   const qty = Number(e.target.value || 1);
   const variantPriceTotal = itemRow.querySelector(".item-line-total");
 
-  variantPriceTotal.textContent = `$${(unitPrice * qty).toFixed(2)}`;
+  variantPriceTotal.textContent = formatMoney(unitPrice * qty, { cents: true });
   checkRowStock(itemRow);
   calculateSubtotal();
 });
@@ -1191,10 +1219,10 @@ function calculateSubtotal() {
 
   const subtotalElement = document.getElementById("summarySubtotal");
   const summaryTotal = document.getElementById("summaryTotal");
-  if (subtotalElement) subtotalElement.textContent = `$${subtotal.toFixed(2)}`;
+  if (subtotalElement) subtotalElement.textContent = formatMoney(subtotal, { cents: true });
   if (summaryTotal) {
     const discountVal = Math.max(0, Number(discountInput?.value || 0));
-    summaryTotal.textContent = `$${Math.max(0, subtotal - discountVal).toFixed(2)}`;
+    summaryTotal.textContent = formatMoney(Math.max(0, subtotal - discountVal), { cents: true });
   }
   return subtotal;
 }

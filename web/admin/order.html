@@ -163,6 +163,17 @@
                 <span class="card-label">Revenue (Sold)</span>
               </div>
             </div>
+            <!-- Shown by renderQuickStats() only when the API sends a profit -->
+            <div class="card" data-tone="profit" id="profitCard" hidden>
+              <div class="card-icon icon-profit">
+                <i class="fa-solid fa-coins"></i>
+              </div>
+              <div>
+                <span class="card-value" id="totalProfit">$0.00</span>
+                <span class="card-label">Profit (Sold)</span>
+                <span class="card-note" id="profitNote" hidden></span>
+              </div>
+            </div>
           </div>
         </div>
         <div class="orders-panel sales-chart-panel">
@@ -576,6 +587,11 @@
               <span>Total</span>
               <span id="detailTotal">$0.00</span>
             </div>
+            <!-- Shown by openOrderDetail() only when the API sends a profit -->
+            <div class="summary-row" id="detailProfitRow" hidden>
+              <span>Profit</span>
+              <span id="detailProfit"></span>
+            </div>
           </div>
         </div>
         <div class="modal-footer">
@@ -733,6 +749,21 @@
       </div>
     </div>
     <div id="toast-container"></div>
+
+    <div class="logout-modal-overlay modal-overlay" id="logoutModal">
+      <div class="logout-modal modal modal--sm modal--confirm" role="dialog" aria-modal="true">
+        <div class="modal-icon modal-icon--danger"><i class="fa-solid fa-right-from-bracket"></i></div>
+        <h3>Confirm Logout</h3>
+        <p>Are you sure you want to log out?</p>
+
+        <div class="logout-actions modal-actions">
+          <button type="button" class="cancel-logout modal-btn modal-btn--secondary">Cancel</button>
+
+          <button type="button" class="confirm-logout modal-btn modal-btn--danger">Logout</button>
+        </div>
+      </div>
+    </div>
+
     <script src="/admin/orders.js"></script>
     <!--
       Integration notes for orders.js (not included in this upload):

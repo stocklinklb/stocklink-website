@@ -64,6 +64,8 @@ function renderEditMode(data) {
   if (!neededCategory) return;
 
   fillVariantsForEdit(data.variants || []);
+
+  console.log(data.fields)
 }
 
 // Puts the saved variants back into the page state the same way the page
@@ -114,6 +116,7 @@ function fillVariantsForEdit(savedVariants) {
       id: saved.id,
       sku: saved.sku ?? "",
       price: saved.price ?? "",
+      buyingPrice: saved.buyingPrice ?? "",
       stock: saved.stock ?? "",
     });
   });

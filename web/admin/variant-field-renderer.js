@@ -361,6 +361,7 @@ function renderVariants(variants, fields, removedCount = 0) {
 
   // Fixed columns
   tableHTML += `
+          ${canSeeCost ? "<th>Buying price</th>" : ""}
           <th>Price</th>
           <th>Stock</th>
           <th>SKU</th>
@@ -387,6 +388,27 @@ function renderVariants(variants, fields, removedCount = 0) {
         </td>
       `;
     });
+
+    // Buying price: only for people allowed to see it (same check as its header)
+    if (canSeeCost) {
+      tableHTML += `
+        <td data-label="Buying price">
+          <div class="price-cell">
+            <span class="currency">$</span>
+            <input
+              type="number"
+              class="variant-price-input"
+              aria-label="Buying price"
+              placeholder="Optional"
+              min="0"
+              step="0.01"
+              data-prop="buyingPrice"
+              value="${escapeHtml(variant.buyingPrice)}"
+            />
+          </div>
+        </td>
+      `;
+    }
 
     // Price
     tableHTML += `
@@ -484,7 +506,10 @@ variantsTableContainer.addEventListener("input", (event) => {
 
   if (input.dataset.prop === "price") {
     variant.price = input.value;
-  } else if (input.dataset.prop === "stock") {
+  } else if (input.dataset.prop === "buyingPrice") {
+    variant.buyingPrice = input.value;
+  }
+  else if (input.dataset.prop === "stock") {
     variant.stock = input.value;
   } else if (input.dataset.prop === "sku") {
     variant.sku = input.value; // raw text; trimmed and uppercased on save (Phase 7)
@@ -495,6 +520,9 @@ variantsTableContainer.addEventListener("input", (event) => {
   const duplicates = skus.filter((sku, index) => sku.indexOf(sku) !== index)
 })
 
+
+// The answer from /staff/me changed who can see the cost (see sidebar.js)
+document.addEventListener("cost-permission-changed", () => refresh());
 
 // Delete a row / restore deleted rows. Every typed value already lives in
 // formState, so a full refresh() loses nothing and keeps one drawing path.

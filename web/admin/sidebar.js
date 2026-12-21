@@ -48,7 +48,7 @@ const sidebarItems = [
     feature: "excelImport",
   },
   {
-    name: "Incompleted Products",
+    name: "Incomplete Products",
     icon: "fa-solid fa-circle-exclamation",
     href: "/admin/missing-infos.html",
     permission: "canFillMissingProducts",
@@ -226,6 +226,15 @@ async function renderSideBar() {
 
   const { data } = await response.json();
   sessionStorage.setItem("staffMe", JSON.stringify(data));
+
+  // canSeeCost (shared.js) came from the saved copy, which is missing in a new
+  // tab or old if the owner just changed this permission.
+  const couldSeeCost = canSeeCost;
+  canSeeCost = checkPermission("canViewBuyingPrice", data.isOwner, data.permissions || {});
+  if (canSeeCost !== couldSeeCost) {
+    document.dispatchEvent(new Event("cost-permission-changed"));
+  }
+
   // Re-read the tier: /subscription may have answered while /staff/me was in flight
   const latestSub = sessionStorage.getItem("subscriptionInfo");
   applyPermission(data, latestSub ? JSON.parse(latestSub).subscriptionTier : cachedTier);

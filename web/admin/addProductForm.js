@@ -189,6 +189,7 @@ function buildVariantsShape() {
   const newVariants = [...formState.variants.values()].map((variant) => {
     return {
       options: variant.options,
+      buyingPrice: variant.buyingPrice,
       price: Number(variant.price),
       stock: Number(variant.stock),
       sku: variant.sku,

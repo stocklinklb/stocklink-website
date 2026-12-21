@@ -351,6 +351,30 @@ document.addEventListener("click", (event) => {
     openMenu.classList.remove("is-open");
   }
 });
+const PERMISSION_LABELS = {
+  canViewAnalytics: "Analytics",
+  canModifyProducts: "Products",
+  canManageOrders: "Orders",
+  canFillMissingProducts: "Missing photos",
+  canBulkEdit: "Bulk edit",
+  canBulkImport: "Bulk import",
+  canModifySettings: "Settings",
+  canManageStaff: "Staff",
+  canViewBuyingPrice: "Buying price",
+};
+
+function permissionChips(permissions) {
+  const granted = Object.keys(PERMISSION_LABELS).filter((key) => permissions?.[key] === true);
+  if (granted.length === 0) return `<span class="staff-no-access">No access given yet</span>`;
+  return granted.map((key) => `<span class="staff-chip">${PERMISSION_LABELS[key]}</span>`).join("");
+}
+
+function staffAddedLabel(createdAt) {
+  const date = new Date(createdAt);
+  if (!createdAt || Number.isNaN(date.getTime())) return "Staff member";
+  return `Added ${date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`;
+}
+
 function renderStaffList() {
   if (staffAccounts.length === 0) {
     staffList.innerHTML = `
@@ -384,11 +408,12 @@ function renderStaffList() {
         <div class="staff-list-row">
           <div class="staff-identity">
             <div class="staff-avatar">
-              ${staffAccount.username.slice(0, 2).toUpperCase()}
+              ${escapeHtml(staffAccount.username.slice(0, 2).toUpperCase())}
             </div>
 
             <div class="staff-identity-info">
-              <h2>${staffAccount.username}</h2>
+              <h2>${escapeHtml(staffAccount.username)}</h2>
+              <span>${staffAddedLabel(staffAccount.createdAt)}</span>
             </div>
           </div>
 
@@ -400,14 +425,7 @@ function renderStaffList() {
           </div>
 
           <div class="staff-permissions">
-            <strong>
-              ${
-                Object.values(staffAccount.permissions).filter(
-                  (value) => value === true,
-                ).length
-              }
-            </strong>
-            <span>permissions</span>
+            ${permissionChips(staffAccount.permissions)}
           </div>
 
           <div class="staff-actions">
@@ -458,7 +476,7 @@ function renderStaffList() {
   staffList.innerHTML = `
     <div class="staff-list-header">
       <p>Your current staff</p>
-      <span>${staffAccounts.length} accounts</span>
+      <span>${staffAccounts.length} ${staffAccounts.length === 1 ? "account" : "accounts"}</span>
     </div>
 
     ${rowsHtml}
