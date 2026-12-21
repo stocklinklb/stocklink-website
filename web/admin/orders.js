@@ -483,15 +483,55 @@ async function loadQuickStats() {
   }
 }
 
+// The eye buttons on the revenue and profit cards. Which ones are hidden is
+// remembered in this browser.
+const HIDDEN_AMOUNTS_KEY = "ordersHiddenAmounts";
+let hiddenAmounts = [];
+try {
+  const saved = JSON.parse(localStorage.getItem(HIDDEN_AMOUNTS_KEY));
+  if (Array.isArray(saved)) hiddenAmounts = saved;
+} catch (error) { }
+
+function drawAmount(id) {
+  const element = document.getElementById(id);
+  const button = document.querySelector(`.card-eye[data-amount="${id}"]`);
+  const isHidden = hiddenAmounts.includes(id);
+
+  button.closest(".card").classList.toggle("is-blurred", isHidden);
+  element.parentElement.setAttribute("aria-hidden", String(isHidden)); // screen readers too
+  // the red loss card would give it away while the amount is hidden
+  element.classList.toggle("is-loss", !isHidden && element.textContent.startsWith("-"));
+
+  const label = `${isHidden ? "Show" : "Hide"} ${id === "totalProfit" ? "profit" : "revenue"}`;
+  button.setAttribute("aria-label", label);
+  button.title = label;
+  button.querySelector("i").className = `fa-solid ${isHidden ? "fa-eye-slash" : "fa-eye"}`;
+}
+
+function setAmount(id, text) {
+  document.getElementById(id).textContent = text;
+  drawAmount(id);
+}
+
+document.querySelectorAll(".card-eye").forEach((button) => {
+  const id = button.dataset.amount;
+  drawAmount(id);
+  button.addEventListener("click", () => {
+    hiddenAmounts = hiddenAmounts.includes(id)
+      ? hiddenAmounts.filter((hidden) => hidden !== id)
+      : [...hiddenAmounts, id];
+    try {
+      localStorage.setItem(HIDDEN_AMOUNTS_KEY, JSON.stringify(hiddenAmounts));
+    } catch (error) { }
+    drawAmount(id);
+  });
+});
+
 // Profit has three meanings: a number (0 or a loss included), null when a cost
 // is missing, and undefined when this person isn't allowed to see it.
-function showProfit(element, profit, unknownText) {
-  const isKnown = typeof profit === "number";
-  const isLoss = isKnown && profit < 0;
-  element.textContent = isKnown
-    ? `${isLoss ? "-" : ""}${formatMoney(Math.abs(profit), { cents: true })}`
-    : unknownText;
-  element.classList.toggle("is-loss", isLoss);
+function formatProfit(profit, unknownText) {
+  if (typeof profit !== "number") return unknownText;
+  return `${profit < 0 ? "-" : ""}${formatMoney(Math.abs(profit), { cents: true })}`;
 }
 
 function renderProfitCard({ profit, sold, missingProfitCount = 0 }) {
@@ -505,13 +545,14 @@ function renderProfitCard({ profit, sold, missingProfitCount = 0 }) {
 
   // No sold order has a known profit: "$0.00" would be a lie
   const nothingKnown = sold > 0 && missingProfitCount >= sold;
-  showProfit(document.getElementById("totalProfit"), nothingKnown ? null : profit, "—");
+  setAmount("totalProfit", formatProfit(nothingKnown ? null : profit, "—"));
 
   profitNote.hidden = missingProfitCount === 0;
   profitNote.textContent =
     missingProfitCount === 1
-      ? "1 sold order not counted, cost missing"
-      : `${missingProfitCount} sold orders not counted, cost missing`;
+      ? "1 order has no cost"
+      : `${missingProfitCount} orders have no cost`;
+  profitNote.title = "Orders without a buying price aren't counted in the profit";
 }
 
 function renderQuickStats(orders) {
@@ -520,7 +561,7 @@ function renderQuickStats(orders) {
     currency: "USD",
   });
 
-  totalRevenue.textContent = formatted;
+  setAmount("totalRevenue", formatted);
   pendingOrders.textContent = orders.pending;
   soldOrders.textContent = orders.sold;
   totalOrders.textContent = orders.total;
@@ -628,7 +669,7 @@ function renderOrders(orders) {
 
   ordersTable.innerHTML = orders
     .map((order) => {
-      const isSold = order.status === "sold";
+      const isSold = order.status === "Sold";
       return `
     <tr data-order-id="${order.id}">
                   <td class="order-number" data-label="Order">${escapeHTML(order.orderNumber)}</td>
@@ -744,9 +785,11 @@ async function openOrderDetail(orderId) {
       formatMoney(order.total, { cents: true });
 
     document.getElementById("detailProfitRow").hidden = order.profit === undefined;
-    showProfit(document.getElementById("detailProfit"), order.profit, "Unknown, a cost is missing");
+    const detailProfit = document.getElementById("detailProfit");
+    detailProfit.textContent = formatProfit(order.profit, "Unknown, a cost is missing");
+    detailProfit.classList.toggle("is-loss", order.profit < 0);
 
-    const isSold = order.status === "sold";
+    const isSold = order.status === "Sold";
     detailEditBtn.style.display = isSold ? "none" : "";
     detailMarkSoldBtn.style.display = isSold ? "none" : "";
 
@@ -788,7 +831,7 @@ function fillReceipt(order) {
   );
 
   const statusEl = document.getElementById("receiptStatus");
-  statusEl.textContent = order.status === "sold" ? "Paid" : "Pending";
+  statusEl.textContent = order.status === "Sold" ? "Paid" : "Pending";
   statusEl.className = `receipt-status-pill ${order.status === "sold" ? "is-sold" : "is-pending"}`;
 
   document.getElementById("receiptBuyerName").textContent =
@@ -1259,4 +1302,6 @@ addItemBtn.addEventListener("click", () => {
 
 loadProducts();
 loadOrders();
+// Put the profit card in place before the numbers arrive, so nothing jumps
+renderProfitCard({ profit: canSeeCost ? 0 : undefined, sold: 0 });
 loadQuickStats();

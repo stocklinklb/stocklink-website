@@ -126,6 +126,7 @@
         </div>
 
         <div class="order-stats quick">
+          <!-- Least to most important. orders.css sizes them the same way -->
           <div class="cards">
             <div class="card" data-tone="all">
               <div class="card-icon icon-all-orders">
@@ -134,15 +135,6 @@
               <div>
                 <span class="card-value" id="totalOrders">0</span>
                 <span class="card-label">All Orders</span>
-              </div>
-            </div>
-            <div class="card" data-tone="pending">
-              <div class="card-icon icon-pending-orders">
-                <i class="fa-solid fa-hourglass-half"></i>
-              </div>
-              <div>
-                <span class="card-value" id="pendingOrders">0</span>
-                <span class="card-label">Pending</span>
               </div>
             </div>
             <div class="card" data-tone="sold">
@@ -154,6 +146,15 @@
                 <span class="card-label">Sold</span>
               </div>
             </div>
+            <div class="card" data-tone="pending">
+              <div class="card-icon icon-pending-orders">
+                <i class="fa-solid fa-hourglass-half"></i>
+              </div>
+              <div>
+                <span class="card-value" id="pendingOrders">0</span>
+                <span class="card-label">Pending</span>
+              </div>
+            </div>
             <div class="card" data-tone="revenue">
               <div class="card-icon icon-revenue">
                 <i class="fa-solid fa-sack-dollar"></i>
@@ -162,6 +163,9 @@
                 <span class="card-value" id="totalRevenue">$0.00</span>
                 <span class="card-label">Revenue (Sold)</span>
               </div>
+              <button type="button" class="card-eye" data-amount="totalRevenue" aria-label="Hide revenue" title="Hide revenue">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+              </button>
             </div>
             <!-- Shown by renderQuickStats() only when the API sends a profit -->
             <div class="card" data-tone="profit" id="profitCard" hidden>
@@ -173,6 +177,9 @@
                 <span class="card-label">Profit (Sold)</span>
                 <span class="card-note" id="profitNote" hidden></span>
               </div>
+              <button type="button" class="card-eye" data-amount="totalProfit" aria-label="Hide profit" title="Hide profit">
+                <i class="fa-solid fa-eye" aria-hidden="true"></i>
+              </button>
             </div>
           </div>
         </div>
