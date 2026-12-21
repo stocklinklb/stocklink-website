@@ -116,9 +116,10 @@
               <div class="card-icon all-products">
                 <i class="fa-solid fa-box-open"></i>
               </div>
-              <div>
-                <span id="allProducts">0</span>
-                <span>All Products</span>
+              <div class="card-text">
+                <span class="card-label">All Products</span>
+                <span class="card-value" id="allProducts">0</span>
+                <span class="card-hint" id="allProductsHint"></span>
               </div>
             </div>
             <div class="card" data-tone="in">
@@ -126,27 +127,30 @@
                 <i class="fa-solid fa-check-circle"></i>
               </div>
 
-              <div>
-                <span id="inStock">0</span>
-                <span>In Stock</span>
+              <div class="card-text">
+                <span class="card-label">In Stock</span>
+                <span class="card-value" id="inStock">0</span>
+                <span class="card-hint" id="inStockHint"></span>
               </div>
             </div>
             <div class="card" data-tone="low">
               <div class="card-icon low-stock">
                 <i class="fa-solid fa-circle-exclamation"></i>
               </div>
-              <div>
-                <span id="lowStock">0</span>
-                <span>Low Stock</span>
+              <div class="card-text">
+                <span class="card-label">Low Stock</span>
+                <span class="card-value" id="lowStock">0</span>
+                <span class="card-hint" id="lowStockHint"></span>
               </div>
             </div>
             <div class="card" data-tone="out">
               <div class="card-icon out-of-stock">
                 <i class="fa-solid fa-xmark-circle"></i>
               </div>
-              <div>
-                <span id="outOfStock">0</span>
-                <span>Out Of Stock</span>
+              <div class="card-text">
+                <span class="card-label">Out Of Stock</span>
+                <span class="card-value" id="outOfStock">0</span>
+                <span class="card-hint" id="outOfStockHint"></span>
               </div>
             </div>
           </div>
@@ -158,7 +162,7 @@
         <section class="low-stock-box low-stock-standalone">
           <div class="low-stock-box-title">
             <h2>Low Stock</h2>
-            <button id="view-low-stock">View All Products</button>
+            <button id="view-low-stock">View Low Stock</button>
           </div>
 
           <div id="lowStockList">

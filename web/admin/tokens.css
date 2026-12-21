@@ -236,3 +236,17 @@ html[data-theme="dark"] {
   --shadow-accent-md: 0 8px 30px rgba(79, 124, 255, 0.08);
   --shadow-accent-lg: 0 10px 24px rgba(79, 124, 255, 0.12);
 }
+
+/* ============================================
+   Numbers
+   Tabular (fixed-width) figures everywhere so prices,
+   stock counts and stats line up. Form controls don't
+   inherit font settings by default, so set them too.
+   ============================================ */
+html,
+input,
+select,
+textarea,
+button {
+  font-variant-numeric: tabular-nums;
+}

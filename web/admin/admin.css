@@ -76,12 +76,8 @@
   content: "";
   position: absolute;
   inset: auto 0 0 0;
-  height: 3px;
-  background: linear-gradient(90deg, #111827 0%, #64748b 100%);
-}
-
-html[data-theme="dark"] .hero::before {
-  background: linear-gradient(90deg, var(--ink) 0%, var(--ink-faint) 100%);
+  height: 1px;
+  background: var(--border);
 }
 
 .hero h1 {
@@ -125,10 +121,12 @@ html[data-theme="dark"] .hero::before {
   );
   border: 1px solid var(--border);
   border-radius: 16px;
-  padding: 22px 20px;
+  padding: 20px;
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-direction: row-reverse; /* text first, icon on the right */
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
   box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
   transition:
     transform 0.18s ease,
@@ -147,9 +145,11 @@ html[data-theme="dark"] .hero::before {
    while All/In stay at the page's default (quieter) card weight. */
 .card[data-tone="low"] {
   border-top: 3px solid var(--warning);
+  padding-top: 18px; /* 2px less, so the text lines up with the other cards */
 }
 .card[data-tone="out"] {
   border-top: 3px solid var(--danger);
+  padding-top: 18px;
 }
 
 .card-top {
@@ -166,10 +166,24 @@ html[data-theme="dark"] .hero::before {
 
 .card-value {
   font-family: var(--font-display);
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 700;
   line-height: 1;
+  letter-spacing: -0.02em;
   color: var(--ink);
+}
+
+.card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.card-hint {
+  min-height: 1.4em; /* keeps the height while it's still loading */
+  color: var(--ink-faint);
+  font-size: 12px;
 }
 
 #view-all-activity:hover {
@@ -388,7 +402,7 @@ html[data-theme="dark"] .out-of-stock {
 .stock-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   padding: 12px 0;
   border-bottom: 1px solid var(--surface-muted);
   font-size: 13.5px;
@@ -399,7 +413,26 @@ html[data-theme="dark"] .out-of-stock {
   padding-bottom: 0;
 }
 
-.stock-item span {
+.stock-item p {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.stock-item small {
+  display: block;
+  margin-top: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-faint);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.stock-item > span:last-child {
+  flex-shrink: 0;
   color: var(--warning);
   background: var(--warning-soft);
   font-size: 11.5px;
@@ -641,11 +674,13 @@ html[data-theme="dark"] .out-of-stock {
 
 .low-stock-standalone #lowStockList {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 2px 24px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 2px 28px;
 }
 
 .low-stock-standalone .stock-item {
+  /* same padding on the last one too, so it lines up with its row */
+  padding: 12px 0;
   border-bottom: 1px solid var(--surface-muted);
 }
 
@@ -669,10 +704,10 @@ html[data-theme="dark"] .out-of-stock {
   gap: 8px;
 
   border-radius: 10px;
-  border: 1px solid var(--danger-border);
+  border: 1px solid var(--border);
 
-  background: var(--danger-soft);
-  color: var(--danger);
+  background: var(--surface);
+  color: var(--accent);
 
   font-size: 13px;
   font-weight: 600;
@@ -688,14 +723,9 @@ html[data-theme="dark"] .out-of-stock {
 }
 
 #view-low-stock:hover {
-  background: var(--danger-soft);
-  border-color: #fca5a5;
+  background: var(--accent-soft);
+  border-color: var(--accent);
   transform: translateY(-1px);
-  box-shadow: 0 8px 18px rgba(220, 38, 38, 0.12);
-}
-
-html[data-theme="dark"] #view-low-stock:hover {
-  border-color: rgba(248, 113, 113, 0.5);
 }
 
 #view-low-stock:active {
@@ -703,22 +733,6 @@ html[data-theme="dark"] #view-low-stock:hover {
   box-shadow: none;
 }
 
-#view-low-stock::before {
-  content: "!";
-  width: 18px;
-  height: 18px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border-radius: 50%;
-  background: var(--danger-fill);
-  color: white;
-
-  font-size: 12px;
-  font-weight: 700;
-}
 .inventory-overview h2 {
   font-size: 13px;
   font-weight: 600;
@@ -786,6 +800,27 @@ html[data-theme="dark"] #view-low-stock:hover {
   color: var(--ink);
 }
 
+.inventory-card strong small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-faint);
+}
+
+.inventory-share {
+  height: 6px;
+  margin-top: 12px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-muted);
+}
+
+.inventory-share span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
 .inventory-card p {
   color: var(--ink-faint);
   font-size: 12px;
@@ -812,6 +847,22 @@ html[data-theme="dark"] #view-low-stock:hover {
   .inventory-cards,
   .quick-actions .cards {
     grid-template-columns: 1fr;
+  }
+
+  /* the four stock numbers fit two by two on a phone */
+  .quick-stock .cards {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+
+  .card-icon {
+    width: 34px;
+    height: 34px;
+    font-size: 14px;
+  }
+
+  .card-value {
+    font-size: 26px;
   }
 
   .card,

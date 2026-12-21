@@ -6,7 +6,7 @@ const API = API_BASE;
 
 // Thresholds that decide a variant's stock status.
 // Mirrors the status pills used on the Products page.
-const LOW_STOCK_MAX = 9;
+const LOW_STOCK_MAX = 5;
 const visitorsChartCanvas = document.getElementById("visitors-chart");
 const salesChart = document.getElementById("salesChart");
 const username = document.getElementById("user-name");
@@ -38,19 +38,19 @@ let visitorsChart = null;
 let currentChartType = "line";
 let currentPeriod = "day";
 let lastVisitorsData = [];
-const CATEGORY_ICONS = {
-  Phone: "fa-solid fa-mobile-screen-button",
-  Phones: "fa-solid fa-mobile-screen-button",
-
-  Tablet: "fa-solid fa-tablet-screen-button",
-  Tablets: "fa-solid fa-tablet-screen-button",
-
-  Wearable: "fa-solid fa-clock",
-  Wearables: "fa-solid fa-clock",
-
-  Accessory: "fa-solid fa-headphones",
-  Accessories: "fa-solid fa-headphones",
-};
+// Categories are named by the store, so match on words inside the name.
+// First match wins: "Phone Accessories" is an accessory, not a phone.
+const CATEGORY_ICONS = [
+  [/accessor|charger|cable|case/i, "fa-solid fa-plug"],
+  [/audio|sound|headphone|earbud|speaker/i, "fa-solid fa-headphones"],
+  [/tablet|ipad/i, "fa-solid fa-tablet-screen-button"],
+  [/watch|wearable/i, "fa-solid fa-clock"],
+  [/laptop|computer|macbook/i, "fa-solid fa-laptop"],
+  [/phone|mobile/i, "fa-solid fa-mobile-screen-button"],
+];
+function categoryIcon(name) {
+  return CATEGORY_ICONS.find(([words]) => words.test(name))?.[1] || "fa-solid fa-box";
+}
 
 // Used only if the API can't be reached, so the dashboard still
 // demonstrates real behaviour instead of showing an empty page.
@@ -99,7 +99,7 @@ const FALLBACK_PRODUCTS = [
   },
 ];
 document.getElementById("view-low-stock").addEventListener("click", () => {
-  window.location.href = "/admin/products.html?stock=low-stock";
+  window.location.href = "/admin/products.html?filter=low-stock";
 });
 function flattenVariants(products) {
   if (!Array.isArray(products)) return [];
@@ -107,11 +107,12 @@ function flattenVariants(products) {
     (product.variants || []).map((variant) => ({
       name: product.name,
       brand: product.brand,
-      category: product.category,
+      category: product.categoryName || product.category,
+      image: product.productImages?.[0]?.url,
       createdAt: product.createdAt,
       price: variant.price,
       stock: variant.stock ?? 0,
-      options: variant.options,
+      options: variantOptionsLabel(product, variant),
     })),
   );
 }
@@ -430,7 +431,6 @@ function statusOf(stock) {
   if (stock <= LOW_STOCK_MAX) return "low";
   return "in";
 }
-MAX_PRODUCTS_TO_LOAD = 10000;
 
 // Reflects when the stock/inventory numbers on this page were actually
 // pulled, since nothing on the dashboard previously told the store owner
@@ -446,12 +446,7 @@ async function loadDashboard() {
   let products = [];
 
   try {
-    const response = await fetch(`${API}?limit=${MAX_PRODUCTS_TO_LOAD}`, {
-      credentials: "include",
-    });
-    if (!response.ok) throw new Error("Failed to fetch products");
-    const result = await response.json();
-    products = Array.isArray(result) ? result : result.data;
+    products = await fetchAllProducts();
   } catch (error) {
     console.warn("Falling back to demo data:", error.message);
     products = FALLBACK_PRODUCTS;
@@ -474,6 +469,16 @@ function renderStatCards(rows) {
   document.getElementById("inStock").textContent = counts.in;
   document.getElementById("lowStock").textContent = counts.low;
   document.getElementById("outOfStock").textContent = counts.out;
+
+  const share = (count) => (counts.all ? Math.round((count / counts.all) * 100) : 0);
+  const categories = new Set(rows.map((row) => row.category).filter(Boolean)).size;
+  document.getElementById("allProductsHint").textContent =
+    `In ${categories} ${categories === 1 ? "category" : "categories"}`;
+  document.getElementById("inStockHint").textContent = `${share(counts.in)}% of products`;
+  document.getElementById("lowStockHint").textContent =
+    counts.low ? `${LOW_STOCK_MAX} or fewer left` : "Nothing running low";
+  document.getElementById("outOfStockHint").textContent =
+    counts.out ? "Restock to keep selling" : "Nothing sold out";
 }
 
 function renderLowStock(rows) {
@@ -493,7 +498,8 @@ function renderLowStock(rows) {
     .map(
       (row) => `
         <div class="stock-item">
-          <p>${row.name}</p>
+          ${productThumb(row.image)}
+          <p>${escapeHtml(row.name)}<small>${escapeHtml(row.options || "")}</small></p>
           <span>${row.stock} left</span>
         </div>`,
     )
@@ -520,15 +526,16 @@ function renderInventoryOverview(rows) {
   container.innerHTML = categories
     .map(([category, units]) => {
       const pct = totalUnits > 0 ? Math.round((units / totalUnits) * 100) : 0;
-      const icon = CATEGORY_ICONS[category] || "fa-solid fa-box";
+      const icon = categoryIcon(category);
 
       return `
   <div class="inventory-card">
     <div class="inventory-icon">
       <i class="${icon}"></i>
     </div>
-    <h3>${category}</h3>
-    <strong>${units}</strong>
+    <h3>${escapeHtml(category)}</h3>
+    <strong>${units.toLocaleString("en-US")} <small>${units === 1 ? "unit" : "units"}</small></strong>
+    <div class="inventory-share"><span style="width: ${pct}%"></span></div>
     <p>${pct}% of inventory</p>
   </div>`;
     })
@@ -595,6 +602,11 @@ function renderRecentActivity(logs) {
           ? `${minsAgo} minute${minsAgo === 1 ? "" : "s"} ago`
           : `${Math.round(minsAgo / 60)} hour${Math.round(minsAgo / 60) === 1 ? "" : "s"} ago`;
 
+      // the summary already starts with who did it: "maya.stock updated iPhone 17"
+      const startsWithActor = log.actorName && log.summary.startsWith(log.actorName);
+      const actor = startsWithActor ? log.actorName : currentUsername || "Admin";
+      const action = startsWithActor ? log.summary.slice(log.actorName.length) : ` ${log.summary}`;
+
       const icon =
         log.action === "product_created"
           ? "+"
@@ -606,7 +618,7 @@ function renderRecentActivity(logs) {
         <div class="activity-item">
           <div class="activity-icon">${icon}</div>
           <div>
-            <p><b>${currentUsername || "Admin"}</b> ${log.summary}</p>
+            <p><b>${escapeHtml(actor)}</b>${escapeHtml(action)}</p>
             <span>${timeLabel}</span>
           </div>
         </div>`;

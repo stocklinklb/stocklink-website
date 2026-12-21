@@ -2163,3 +2163,22 @@ body:has(aside.open) .ai-widget {
   outline: none;
   box-shadow: 0 0 0 3px var(--accent-ring);
 }
+
+/* ---------- product thumbnail in lists (productThumb in shared.js) ---------- */
+.product-thumb {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+}
+
+.product-thumb.is-empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-faint);
+  font-size: 13px;
+}

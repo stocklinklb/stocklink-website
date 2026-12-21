@@ -232,25 +232,9 @@ Skeleton.listItems(categoryMenu, { rows: 4 });
 // ---------- Data loading ----------
 async function loadProducts() {
   try {
-    // The backend's GET /products is now paginated (default 20/page) and
-    // returns { data, page, limit, total, totalPages } instead of a bare
-    // array. This page does its own client-side filtering/sorting/
-    // pagination over the *whole* catalog, so it needs the full list, not
-    // one server-side page of it - request a high limit and unwrap `.data`
-    // instead of treating the response itself as the array.
-    //
-    // NOTE: if your catalog can exceed MAX_PRODUCTS_TO_LOAD, this will
-    // silently only load the first page's worth. At that point this page
-    // should switch to requesting one server-side page at a time instead
-    // of "all of them" - a quick fix for now, not the final answer forever.
-    const MAX_PRODUCTS_TO_LOAD = 1000;
-    const response = await fetch(`${API}?limit=${MAX_PRODUCTS_TO_LOAD}`, {
-      credentials: "include",
-    });
-    if (!response.ok) throw new Error("Failed to fetch products");
-
-    const result = await response.json();
-    allProducts = Array.isArray(result) ? result : result.data;
+    // This page filters, sorts and paginates in the browser, so it needs the
+    // whole catalog, not one server-side page of it.
+    allProducts = await fetchAllProducts();
   } catch (error) {
     console.warn("Falling back to demo data:", error.message);
     allProducts = FALLBACK_PRODUCTS;
@@ -315,29 +299,11 @@ function flattenVariants(products) {
       variantId: variant.id,
       price: variant.price,
       stock: variant.stock ?? 0,
-      options: describeVariantOptions(variant),
+      options: variantOptionsLabel(product, variant),
       missingSpecs: hasMissingSpecs(product.specifications),
       status: product.status,
     })),
   );
-}
-
-// Builds the "256GB • Black" style summary shown under the product name.
-// Handles two shapes: the real API's { options: { storage, ram, condition },
-// colors: [...] } and the flat demo-data shape { options: "256GB • Black" }.
-function describeVariantOptions(variant) {
-  if (typeof variant.options === "string") {
-    return variant.options;
-  }
-
-  return [
-    variant.options?.storage,
-    variant.options?.ram,
-    variant.options?.condition,
-    ...(variant.colors || []),
-  ]
-    .filter(Boolean)
-    .join(" • ");
 }
 
 function statusOf(stock) {
@@ -613,7 +579,7 @@ function renderTable(rows) {
           </td>
           <td data-label="Brand">${escapeHtml(row.brand || "—")}</td>
           <td data-label="Category">${escapeHtml(row.category || "—")}</td>
-          <td data-label="Price">$${row.price}</td>
+          <td data-label="Price">${formatMoney(row.price)}</td>
           <td data-label="Stock">${row.stock}</td>
           <td data-label="Status">${isArchived
           ? `<span class="status archived"><i class="fa-solid fa-box-archive"></i>Archived</span>`
@@ -804,8 +770,8 @@ function createPriceSlider() {
     const minPrice = Math.round(values[0]);
     const maxPrice = Math.round(values[1]);
 
-    minPriceLabel.textContent = `$${minPrice}`;
-    maxPriceLabel.textContent = `$${maxPrice}`;
+    minPriceLabel.textContent = formatMoney(minPrice);
+    maxPriceLabel.textContent = formatMoney(maxPrice);
 
     filters.price = { min: minPrice, max: maxPrice };
 

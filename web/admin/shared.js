@@ -9,6 +9,10 @@
 //   <script src="shared.js"></script>
 
 // ---------- Mobile sidebar ----------
+const me = JSON.parse(sessionStorage.getItem("staffMe") || "null");
+// Can be wrong in a new tab, where staffMe isn't saved yet: renderSideBar()
+// (sidebar.js) sets it again once /staff/me answers.
+let canSeeCost = !!me && checkPermission("canViewBuyingPrice", me.isOwner, me.permissions || {});
 const themeToggle = document.getElementById("themeToggle");
 const markAllRead = document.getElementById("notif-mark-all-read");
 const notificationsButton = document.getElementById("notif-bell-btn");
@@ -22,7 +26,7 @@ async function getErrorMessage(response, fallback) {
   try {
     const data = await response.json();
     if (data.message) message = data.message;
-  } catch (err) {}
+  } catch (err) { }
 
   return message;
 }
@@ -549,6 +553,69 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+// "$1,290" or "$1,290.50". Pass { cents: true } to always show the cents,
+// where amounts line up in a column (orders, invoices).
+function formatMoney(value, { cents = false } = {}) {
+  const amount = Number(value) || 0;
+  const digits = cents || !Number.isInteger(amount) ? 2 : 0;
+  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits })}`;
+}
+
+// "Orange • 256GB • New": what makes this variant different from the others.
+// Options are saved by category field id ({ "321": "Orange" }), so the
+// product's fields give the order. Shows the first three, plus any later one
+// that isn't the same on every variant of the product.
+function variantOptionsLabel(product, variant) {
+  if (typeof variant.options === "string") return variant.options;
+  const options = variant.options || {};
+
+  const fieldIds = (product.fields || []).map((field) => String(field.id));
+  const keys = Object.keys(options).sort((a, b) => {
+    const [x, y] = [fieldIds.indexOf(a), fieldIds.indexOf(b)];
+    return (x < 0 ? Infinity : x) - (y < 0 ? Infinity : y) || 0;
+  });
+
+  const filled = keys.filter((key) => options[key]);
+  const varies = (key) =>
+    (product.variants || []).some((other) => other.options?.[key] !== options[key]);
+
+  return filled.filter((key, i) => i < 3 || varies(key)).map((key) => options[key]).join(" • ");
+}
+
+// Every product of the store. GET /products answers with at most 100 per
+// request, so this asks for the remaining pages too, a few at a time.
+async function fetchAllProducts() {
+  const fetchPage = async (page) => {
+    const response = await fetch(`${API_BASE}?limit=100&page=${page}`, { credentials: "include" });
+    if (!response.ok) throw new Error("Failed to fetch products");
+    return response.json();
+  };
+
+  const first = await fetchPage(1);
+  const products = [...first.data];
+
+  const PAGES_AT_ONCE = 5;
+  for (let page = 2; page <= first.totalPages; page += PAGES_AT_ONCE) {
+    const pages = [];
+    for (let p = page; p < page + PAGES_AT_ONCE && p <= first.totalPages; p++) pages.push(p);
+    const results = await Promise.all(pages.map(fetchPage));
+    results.forEach((result) => products.push(...result.data));
+  }
+
+  // A product added between two requests can push another one onto the next
+  // page, so the same product could come back twice.
+  return [...new Map(products.map((product) => [product.id, product])).values()];
+}
+
+// Small product picture for lists, or a box icon when there's no photo.
+function productThumb(url) {
+  if (!url) {
+    return `<span class="product-thumb is-empty"><i class="fa-solid fa-box" aria-hidden="true"></i></span>`;
+  }
+  const src = url.startsWith("http") ? url : `${API_ROOT}${url}`;
+  return `<img class="product-thumb" src="${escapeHtml(src)}" alt="" loading="lazy" />`;
 }
 
 let toastTimeout;

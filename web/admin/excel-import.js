@@ -60,16 +60,11 @@ function removeSelectedFile() {
   setActiveSteps(1);
 }
 
-const REQUIRED_FIELDS = [
-  "brand",
-  "model",
-  "storage",
-  "color",
-  "condition",
-  "price",
-  "stock",
-  "category",
-];
+const REQUIRED_FIELDS = ["brand", "model", "price", "stock"];
+
+// File columns that are variant options. Required only when the row's
+// category has a matching field: a charger has no storage to fill in.
+const OPTION_COLUMNS = ["storage", "color", "condition"];
 
 const COLUMN_ALIASES = {
   brand: ["brand", "manufacturer", "make"],
@@ -82,7 +77,72 @@ const COLUMN_ALIASES = {
   category: ["category", "type", "product category"],
 };
 
-const DEFAULT_CATEGORY = "Accessory";
+// ---------- The store's categories ----------
+// The server needs each row's category id, and its options keyed by that
+// category's field ids ({ "12": "256GB" }), not the words in the file.
+let storeCategories = [];
+const categoriesLoaded = loadStoreCategories();
+
+async function loadStoreCategories() {
+  try {
+    const response = await fetch(`${API_ROOT}/categories`, { credentials: "include" });
+    if (!response.ok) return false;
+    storeCategories = (await response.json()).categories;
+    return true;
+  } catch (error) {
+    console.error(error);
+    return false;
+  }
+}
+
+// "Phones", "phone " and "PHONE" are the same category
+const categoryKey = (name) => normalizeHeader(String(name ?? "")).replace(/s$/, "");
+
+// The category picked in the table, or else the one named in the file.
+// null when the store has no such category: the row then asks for one.
+function resolveCategory(data) {
+  if (data.categoryId) {
+    return storeCategories.find((category) => category.id === data.categoryId) || null;
+  }
+  const key = categoryKey(data.category);
+  if (!key) return null;
+  return storeCategories.find((category) => categoryKey(category.name) === key) || null;
+}
+
+// Which of storage / color / condition a category field stands for, if any.
+function optionColumnOf(field) {
+  const name = normalizeHeader(field.name);
+  return OPTION_COLUMNS.find((column) => COLUMN_ALIASES[column].includes(name));
+}
+
+// { fieldId: value } for one row. Besides storage, color and condition, any
+// other column named like one of the category's fields ("RAM") is used too.
+function buildOptions(data, raw, category) {
+  const options = {};
+  const warnings = [];
+
+  category.fields.forEach((field) => {
+    const column = optionColumnOf(field);
+    const header = Object.keys(raw).find((h) => normalizeHeader(h) === normalizeHeader(field.name));
+    const value = String((column ? data[column] : raw[header]) ?? "").trim();
+    if (!value) return;
+
+    // use the list's own spelling ("black" -> "Black")
+    const known = (field.values || []).find((v) => v.toLowerCase() === value.toLowerCase());
+    if (!known && field.type === "SELECT") {
+      warnings.push(`"${value}" isn't in your ${field.name} list`);
+    }
+    options[field.id] = known || value;
+  });
+
+  OPTION_COLUMNS.forEach((column) => {
+    if (data[column] && !category.fields.some((field) => optionColumnOf(field) === column)) {
+      warnings.push(`${category.name} has no ${column} field, so it won't be saved`);
+    }
+  });
+
+  return { options, warnings };
+}
 
 function readExcelFile() {
   const file = excelFile.files[0];
@@ -90,13 +150,24 @@ function readExcelFile() {
 
   parsingLoader.classList.add("visible");
 
-  reader.onload = function (e) {
+  reader.onload = async function (e) {
     const data = e.target.result;
     const workbook = XLSX.read(data, { type: "array" });
     const sheet = workbook.Sheets[workbook.SheetNames[0]];
     const jsonData = XLSX.utils.sheet_to_json(sheet, { defval: "" });
 
+    const hasCategories = await categoriesLoaded;
     parsingLoader.classList.remove("visible");
+
+    if (!hasCategories) {
+      showToast("Could not load your categories. Refresh the page and try again.", "error");
+      return;
+    }
+
+    if (storeCategories.length === 0) {
+      showToast("Create a category on the Add Product page first", "error");
+      return;
+    }
 
     if (jsonData.length === 0) {
       showToast("The selected file is empty", "error");
@@ -110,8 +181,6 @@ function readExcelFile() {
 
     importedProducts = results;
     renderResultsTable(results);
-    console.log("Mapping:", mapping);
-    console.log("Row results:", results);
     updateCount();
     continueToImport();
     reviewActionsBar.style.display = "flex";
@@ -208,6 +277,27 @@ function updateCount() {
   validCount.textContent = `${validCountLen}`;
   invalidCount.textContent = `${invalidCountLen}`;
 }
+// Picking a category also fills the other rows that named the same unknown
+// one, so a file full of "Phone" doesn't have to be fixed row by row.
+validationBody.addEventListener("change", function (e) {
+  if (!e.target.matches("select")) return;
+
+  const picked = importedProducts[e.target.dataset.index];
+  const categoryId = Number(e.target.value) || null;
+  const sameName = categoryKey(picked.data.category);
+
+  importedProducts.forEach((product) => {
+    const alsoUnknown =
+      !product.category && categoryKey(product.data.category) === sameName;
+    if (product !== picked && !alsoUnknown) return;
+    product.data.categoryId = categoryId;
+    Object.assign(product, evaluateRow(product.data, product.raw));
+  });
+
+  renderVisibleRows(Math.floor(scrollContainer.scrollTop / ROW_HEIGHT));
+  updateCount();
+  continueToImport();
+});
 validationBody.addEventListener("input", function (e) {
   if (!e.target.matches("input")) return;
 
@@ -241,48 +331,63 @@ function generateMapping(headers) {
 function extractRowData(row, mapping) {
   const data = {};
   for (const field in mapping) {
-    data[field] = row[mapping[field]];
+    // Excel gives numbers for cells like 1290 or a model named "13"
+    data[field] = String(row[mapping[field]] ?? "").trim();
   }
   return data;
 }
 
-function validateRow(data) {
+function validateRow(data, category) {
   const errors = [];
 
-  for (const field of REQUIRED_FIELDS) {
-    if (data[field] === undefined || data[field] === "") {
-      errors.push(`Missing ${field}`);
-    }
+  if (!category) {
+    errors.push(
+      data.category ? `"${data.category}" isn't one of your categories` : "Missing category",
+    );
   }
 
-  if (data.price !== undefined && isNaN(parseFloat(data.price))) {
+  const required = REQUIRED_FIELDS.concat(
+    OPTION_COLUMNS.filter((column) =>
+      // the exact name only: a power bank's "Capacity" isn't required storage
+      category?.fields.some((field) => normalizeHeader(field.name) === column),
+    ),
+  );
+
+  for (const field of required) {
+    if (!data[field]) errors.push(`Missing ${field}`);
+  }
+
+  // Number(), like the server: "1,290" or "12 pcs" would be saved as 0
+  if (data.price && !(Number(data.price) >= 0)) {
     errors.push("Price must be a number");
   }
 
-  if (data.stock !== undefined && isNaN(parseInt(data.stock, 10))) {
+  if (data.stock && !(Number.isInteger(Number(data.stock)) && Number(data.stock) >= 0)) {
     errors.push("Stock must be a whole number");
   }
 
   return errors;
 }
 
-function evaluateRow(data) {
+function evaluateRow(data, raw) {
   const rawSpecRow = findPhoneSpecs(data.brand, data.model);
-  const category =
-    rawSpecRow?.category || data.category?.trim() || DEFAULT_CATEGORY;
-  const specifications = getSpecifications(rawSpecRow, category) || {};
+  const category = resolveCategory(data);
+  const specifications = getSpecifications(rawSpecRow, rawSpecRow?.category) || {};
 
   if (data.brand?.trim().toLowerCase() === "apple") {
     specifications.ram = null;
   }
-  const errors = validateRow(data);
-  const warnings = [];
+  const errors = validateRow(data, category);
+  const { options, warnings } = category
+    ? buildOptions(data, raw, category)
+    : { options: {}, warnings: [] };
   if (!rawSpecRow) {
     warnings.push("Specifications not found - will import without them");
   }
 
   return {
     category,
+    options,
     specifications,
     errors,
     warnings,
@@ -293,18 +398,7 @@ function evaluateRow(data) {
 function processExcelRows(jsonData, mapping) {
   return jsonData.map((row) => {
     const data = extractRowData(row, mapping);
-    const { category, specifications, errors, warnings, valid } =
-      evaluateRow(data);
-
-    return {
-      raw: row,
-      data,
-      category,
-      specifications,
-      valid,
-      errors,
-      warnings,
-    };
+    return { raw: row, data, ...evaluateRow(data, row) };
   });
 }
 
@@ -313,6 +407,7 @@ function fieldsWithIssues(errors) {
   errors.forEach((err) => {
     const match = err.match(/^Missing (\w+)$/);
     if (match) flagged.add(match[1]);
+    if (err.endsWith("one of your categories")) flagged.add("category");
     if (err === "Price must be a number") flagged.add("price");
     if (err === "Stock must be a whole number") flagged.add("stock");
   });
@@ -352,16 +447,34 @@ function fieldCell(product, index, field, options = {}) {
       </td>`;
 }
 
+function categoryCell(product, index) {
+  const invalid = fieldsWithIssues(product.errors).has("category");
+  const choices = storeCategories
+    .map(
+      (category) =>
+        `<option value="${category.id}"${category.id === product.category?.id ? " selected" : ""}>${escapeHtml(category.name)}</option>`,
+    )
+    .join("");
+
+  return `
+      <td>
+        <select data-index="${index}" data-field="category" aria-label="Category" class="${invalid ? "field-invalid" : ""}">
+          <option value="">Choose…</option>
+          ${choices}
+        </select>
+      </td>`;
+}
+
 function statusBadgeHtml(valid) {
   return `<span class="status-badge ${valid ? "valid" : "invalid"}"><i class="fa-solid fa-${valid ? "check" : "xmark"}"></i></span>`;
 }
 
 function issuesHtml(errors, warnings = []) {
   if (errors.length) {
-    return `<i class="fa-solid fa-triangle-exclamation"></i>${errors.join(", ")}`;
+    return `<i class="fa-solid fa-triangle-exclamation"></i> ${escapeHtml(errors.join(", "))}`;
   }
   if (warnings.length) {
-    return `<i class="fa-solid fa-circle-info"></i>${warnings.join(", ")}`;
+    return `<i class="fa-solid fa-circle-info"></i> ${escapeHtml(warnings.join(", "))}`;
   }
   return `<span class="none"><i class="fa-solid fa-check"></i>No issues</span>`;
 }
@@ -379,19 +492,20 @@ function buildRowElement(product, index) {
       ${fieldCell(product, index, "condition")}
       ${fieldCell(product, index, "price", { numeric: true })}
       ${fieldCell(product, index, "stock", { numeric: true })}
-      <td class="issues-cell">${issuesHtml(product.errors, product.warnings)}</td>
+      ${categoryCell(product, index)}
+      <td class="issues-cell" title="${escapeHtml([...product.errors, ...product.warnings].join(", "))}">${issuesHtml(product.errors, product.warnings)}</td>
     `;
   return tr;
 }
 
 // Builds a single spacer <tr> that stands in for `rowCount` rows
-// that aren't being rendered. colspan=9 matches your real columns
+// that aren't being rendered. colspan=10 matches your real columns
 // so it doesn't distort table layout; height is rowCount * ROW_HEIGHT.
 function buildSpacerRow(rowCount) {
   const tr = document.createElement("tr");
   tr.className = "spacer-row";
   const td = document.createElement("td");
-  td.colSpan = 9;
+  td.colSpan = 10;
   td.style.height = `${rowCount * ROW_HEIGHT}px`;
   td.style.padding = "0";
   td.style.border = "none";
@@ -446,8 +560,8 @@ scrollContainer.addEventListener("scroll", () => {
 // actual row-building now lives in renderVisibleRows/buildRowElement.
 function renderResultsTable(results) {
   scrollContainer.scrollTop = 0;
+  reviewSection.classList.add("visible"); // first, so the table has a height to fill
   renderVisibleRows(0);
-  reviewSection.classList.add("visible");
 }
 
 function validRows() {
@@ -459,14 +573,10 @@ function validRows() {
 // re-render, so the input the person is typing in never loses focus.
 function revalidateRow(index) {
   const product = importedProducts[index];
-  const { category, specifications, errors, warnings, valid } = evaluateRow(
-    product.data,
-  );
-  product.category = category;
-  product.specifications = specifications;
-  product.errors = errors;
-  product.warnings = warnings;
-  product.valid = valid;
+  Object.assign(product, evaluateRow(product.data, product.raw));
+  const { errors, warnings } = product;
+  updateCount();
+  continueToImport();
 
   // Look up by data-index rather than DOM position - once virtualized,
   // the Nth child of validationBody is no longer necessarily
@@ -483,13 +593,13 @@ function revalidateRow(index) {
   statusCell.innerHTML = statusBadgeHtml(product.valid);
 
   const flagged = fieldsWithIssues(errors);
-  tr.querySelectorAll("input[data-field]").forEach((input) => {
+  tr.querySelectorAll("[data-field]").forEach((input) => {
     input.classList.toggle("field-invalid", flagged.has(input.dataset.field));
   });
 
-  tr.querySelector(".issues-cell").innerHTML = issuesHtml(errors, warnings);
-  updateCount();
-  continueToImport();
+  const issuesCell = tr.querySelector(".issues-cell");
+  issuesCell.innerHTML = issuesHtml(errors, warnings);
+  issuesCell.title = [...errors, ...warnings].join(", ");
 }
 function setActiveSteps(stepNumber) {
   steps.forEach((step) => {
@@ -545,6 +655,28 @@ function startImportingAnimation() {
   return () => clearInterval(intervalId);
 }
 
+// Some products couldn't be saved: leave only their rows in the table, each
+// with the server's reason, so they can be fixed and imported again.
+function keepFailedRows({ imported, failed }) {
+  const reasons = new Map(failed.map((item) => [item.product, item.error]));
+
+  importedProducts = importedProducts.filter((product) => {
+    const reason = reasons.get(`${product.data.brand} ${product.data.model}`);
+    if (product.valid && !reason) return false; // saved
+    if (product.valid) {
+      product.valid = false;
+      product.errors = [reason];
+    }
+    return true;
+  });
+
+  renderResultsTable(importedProducts);
+  updateCount();
+  continueToImport();
+  setActiveSteps(2);
+  showToast(`Imported ${imported}, ${failed.length} failed. See the Issues column.`, "error");
+}
+
 async function importProducts() {
   setActiveSteps(3);
   const stockMode =
@@ -554,10 +686,9 @@ async function importProducts() {
   const products = validRows().map((product) => ({
     model: product.data.model,
     brand: product.data.brand,
-    category: product.category,
-    storage: product.data.storage,
-    color: product.data.color,
-    condition: product.data.condition,
+    category: product.category.name,
+    categoryId: product.category.id,
+    options: product.options,
     price: product.data.price,
     stock: product.data.stock,
     specifications: product.specifications,
@@ -586,7 +717,10 @@ async function importProducts() {
       return;
     }
 
-    console.log(data);
+    if (data.failed.length > 0) {
+      keepFailedRows(data);
+      return;
+    }
 
     showToast(
       `Imported ${data.imported} product${data.imported !== 1 ? "s" : ""}!`,

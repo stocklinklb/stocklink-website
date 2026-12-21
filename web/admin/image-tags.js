@@ -78,10 +78,90 @@ function htmlForDropDown(imageTag) {
     .join("");
 
   return `
-    <select class="image-tag-select">
-      <option class = "image-tag-option" value="" >No tag</option>
+    <select class="image-tag-select" aria-label="Variant this photo shows">
+      <button><selectedcontent></selectedcontent></button>
+      <option class = "image-tag-option" value="" >All variants</option>
       ${options}
     </select>
   `;
 
 }
+
+// ---- Room for the open list ----
+// The list always opens under its dropdown (add-product.css). Near the bottom
+// of the window there may be no room for it, so:
+//   1. before it opens, its height is set to what can fit, counting how far
+//      the page can still scroll. The rest scrolls inside the list.
+//   2. once it's open, the page scrolls down just enough to show it.
+// Browsers that show their own list (no base-select) don't need this.
+const TAG_LIST_MAX_HEIGHT = 264;
+const TAG_LIST_MARGIN = 12; // space kept above and below the list
+
+if (CSS.supports("appearance", "base-select")) {
+  const roomBelow = (select) =>
+    window.innerHeight - select.getBoundingClientRect().bottom - TAG_LIST_MARGIN;
+
+  const setListHeight = (e) => {
+    const select = e.target.closest?.(".image-tag-select");
+    if (!select || select.matches(":open")) return;
+    const page = document.documentElement;
+    const canScroll = page.scrollHeight - window.innerHeight - window.scrollY;
+    const height = Math.min(TAG_LIST_MAX_HEIGHT, roomBelow(select) + canScroll);
+    select.style.setProperty("--tag-list-height", `${Math.max(height, 80)}px`);
+  };
+
+  const scrollToShowList = (e) => {
+    const select = e.target.closest?.(".image-tag-select");
+    if (!select?.matches(":open")) return;
+    // 36px per option + the list's padding and border
+    const listHeight = Math.min(
+      parseFloat(select.style.getPropertyValue("--tag-list-height")) || TAG_LIST_MAX_HEIGHT,
+      select.options.length * 36 + 12,
+    );
+    const missing = listHeight - roomBelow(select);
+    if (missing > 0) {
+      window.scrollBy({ top: missing, behavior: prefersLessMotion() ? "auto" : "smooth" });
+    }
+  };
+
+  document.addEventListener("pointerdown", setListHeight);
+  document.addEventListener("keydown", setListHeight);
+  // click / keyup: after the mouse button is released, so the moving page
+  // can't put an option under the pointer and pick it by accident.
+  document.addEventListener("click", scrollToShowList);
+  document.addEventListener("keyup", scrollToShowList);
+}
+
+// The "?" next to Product Photos: walks through the photo section
+// (guide-tour.js). Always 4 steps: with no photos yet, the two about a photo
+// point at the empty box and say what will be there.
+document.getElementById("images-help").addEventListener("click", () => {
+  const hasPhotos = formState.images.length > 0;
+
+  startGuideTour([
+    {
+      target: ".image-upload-bar",
+      title: "Add photos",
+      text: "Click \"Choose Images\". You can also skip photos and add them later.",
+    },
+    {
+      target: hasPhotos ? ".image-card .image-photo" : ".selected-images",
+      title: "Main photo",
+      text: hasPhotos
+        ? "This is the photo people see first. To use another one, click its star."
+        : "Your photos show up here. The first one is what people see first. To use another one, click its star.",
+    },
+    {
+      target: hasPhotos ? ".image-card .image-tag-select" : ".selected-images",
+      title: "What's in the photo?",
+      text: hasPhotos
+        ? "Only the black one? Pick black here. If it fits all of them, leave \"All variants\"."
+        : "Each photo has a list under it. Only the black one? Pick black there. If it fits all of them, leave \"All variants\".",
+    },
+    {
+      target: "#save-product-btn",
+      title: "Save",
+      text: "Click here when you're done. Your photos are saved with the product.",
+    },
+  ]);
+});

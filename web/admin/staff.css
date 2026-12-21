@@ -255,23 +255,28 @@
 /* Permissions */
 
 .staff-permissions {
+  flex: 1.6;
+
   display: flex;
-  flex-direction: column;
-
-  min-width: 100px;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
-.staff-permissions strong {
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
+.staff-chip {
+  padding: 4px 10px;
+
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
 }
 
-.staff-permissions span {
-  margin-top: 2px;
-
-  font-size: 11px;
+.staff-no-access {
+  font-size: 12px;
   color: var(--ink-faint);
 }
 
@@ -885,9 +890,18 @@
 /* Mobile */
 
 @media (max-width: 800px) {
-  .staff-permissions,
   .staff-login {
     display: none;
+  }
+
+  /* the permission chips drop to their own line under the name */
+  .staff-list-row {
+    flex-wrap: wrap;
+  }
+
+  .staff-permissions {
+    order: 1;
+    flex: 1 1 100%;
   }
 }
 
@@ -898,7 +912,7 @@
 
   .staff-identity {
     min-width: 0;
-    flex: 1 1 auto;
+    flex: 1 1 0; /* a long name shortens instead of pushing Edit to a new line */
   }
 
   .staff-status {
@@ -1009,6 +1023,10 @@
 
   .staff-identity-info h2 {
     font-size: 13px;
+  }
+
+  .staff-identity-info span {
+    white-space: normal; /* the full date, on two lines if needed */
   }
 
   .staff-edit-btn {

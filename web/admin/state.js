@@ -73,6 +73,7 @@ function countWithOneMore(fieldId) {
     1
   );
 }
+
 function setCategory(category) {
   formState.category = category || null;
   formState.selections = {};
@@ -134,9 +135,9 @@ function makeVariantKey(options, fields) {
 
 // The selected category's fields, in the category's own order
 function getOrderedFields() {
-  if (!formState.category) return []; // if not category is se
-  return [...formState.category.fields].filter(field => !field.archivedAt).sort((a, b) => a.position - b.position);
-  // return the category fields sorted by position (small to high)
+  if (!formState.category) return []; // if not category is set
+  return [...formState.category.fields].sort((a, b) => a.position - b.position);
+  // return the category fields sorted  by position (small to high)
 }
 
 // Delete one variant: out of the table, into removedVariants (with its price)
@@ -197,7 +198,7 @@ function refresh(newFieldId) {
     }
 
     // a new combination starts empty
-    const variant = { key, options, id: null, sku: "", price: "", stock: "" };
+    const variant = { key, options, id: null, sku: "", price: "", buyingPrice: "", stock: "" };
 
     // First value of a new field: every key changed shape. The row this one
     // grew from has the same key without the new field; carry its price and

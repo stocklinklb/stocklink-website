@@ -18,6 +18,9 @@ const activityIcons = {
   bulk_edit: "fa-solid fa-pen-to-square",
   bulk_import: "fa-solid fa-file-import",
   bulk_delete: "fa-solid fa-trash-can",
+  bulk_archive: "fa-solid fa-box-archive",
+  product_archived: "fa-solid fa-box-archive",
+  product_unarchived: "fa-solid fa-box-open",
 };
 const activityEmpty = document.getElementById("activity-log-empty");
 const activityEmptyTitle = document.getElementById("activity-log-empty-title");
@@ -95,7 +98,7 @@ function formatTimeAgo(createdAt) {
 }
 
 function checkIcons(action) {
-  return activityIcons[action];
+  return activityIcons[action] || "fa-solid fa-clock-rotate-left"; // an action added later must not break the list
 }
 async function loadCurrentUser() {
   try {
@@ -391,6 +394,37 @@ function renderLines(container, lines) {
   });
 }
 
+// Ranked list for the insight cells: name, count, and a bar showing each
+// count against the biggest one in the list.
+//   items: [{ name, count, image?, badge? }], unit: "view" (shown as "views" for 0 or 2+)
+function renderRankedList(container, items, unit, { images = false } = {}) {
+  if (items.length === 0) {
+    renderLines(container, []);
+    return;
+  }
+
+  const highest = Math.max(...items.map((item) => item.count), 1);
+
+  container.innerHTML = items
+    .map(
+      (item) => `
+        <div class="rank-row">
+          ${images ? productThumb(item.image) : ""}
+          <div class="rank-body">
+            <div class="rank-text">
+              <span class="rank-name">${escapeHtml(item.name)}</span>
+              ${item.badge ? `<span class="rank-badge">${escapeHtml(item.badge)}</span>` : ""}
+              <span class="rank-count"><strong>${item.count.toLocaleString("en-US")}</strong> ${item.count === 1 ? unit : pluralOf(unit)}</span>
+            </div>
+            <div class="rank-bar"><span style="width: ${(item.count / highest) * 100}%"></span></div>
+          </div>
+        </div>`,
+    )
+    .join("");
+}
+
+const pluralOf = (unit) => (unit.endsWith("ch") ? `${unit}es` : `${unit}s`);
+
 async function loadAnalytics() {
   const thisRequest = ++summaryRequestId;
 
@@ -410,22 +444,18 @@ async function loadAnalytics() {
 
     console.log(analytics);
 
-    totalVisitors.textContent = analytics.totalVisitors;
+    totalVisitors.textContent = analytics.totalVisitors.toLocaleString("en-US");
 
-    const lines = analytics.topProductWithDetails.map(
-      (product) => `${product.name} — ${product.viewCount} views`,
-    );
-    renderLines(topProducts, lines);
+    const asViewed = (product) => ({
+      name: product.name,
+      count: product.viewCount,
+      image: product.image,
+    });
+    const asSearched = (search) => ({ name: search.query, count: search._count.query });
 
-    const searchLines = analytics.topSearchQuery.map(
-      (item) => `${item.query} - ${item._count.query} searches`,
-    );
-    renderLines(topSearchedQuery, searchLines);
-
-    const zeroLines = analytics.zeroResultSearches.map(
-      (zero) => `${zero.query} - ${zero._count.query} empty searches`,
-    );
-    renderLines(zeroSearchResult, zeroLines);
+    renderRankedList(topProducts, analytics.topProductWithDetails.map(asViewed), "view", { images: true });
+    renderRankedList(topSearchedQuery, analytics.topSearchQuery.map(asSearched), "search");
+    renderRankedList(zeroSearchResult, analytics.zeroResultSearches.map(asSearched), "search");
 
     // High-demand-but-out-of-stock: products with real view traffic where
     // every variant currently has 0 stock. Expects the backend to expose
@@ -434,10 +464,11 @@ async function loadAnalytics() {
     // stock <= 0 for all variants of that product. If that field doesn't
     // exist on the response yet, this just renders the empty state.
     if (highDemandOutOfStock) {
-      const demandLines = (analytics.outOfStockHighView || []).map(
-        (product) => `${product.name} — ${product.viewCount} views, 0 in stock`,
-      );
-      renderLines(highDemandOutOfStock, demandLines);
+      const demand = (analytics.outOfStockHighView || []).map((product) => ({
+        ...asViewed(product),
+        badge: "Sold out",
+      }));
+      renderRankedList(highDemandOutOfStock, demand, "view", { images: true });
     }
 
     avgSessionTime.textContent = ` ${formatTime(analytics.averageSessionTime)} `;

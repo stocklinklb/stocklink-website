@@ -978,7 +978,7 @@ function renderMissingProducts(products) {
             formData,
           );
           UploadManager.complete();
-
+          
           showToast("Images Uploaded succesfully", "success");
           // Clear by variantKey, not productId - otherwise saving one
           // variant would also wipe out unsaved changes for a sibling

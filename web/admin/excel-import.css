@@ -570,7 +570,7 @@ html[data-theme="dark"] .remove-file:hover {
 
 .review-section {
   display: none;
-  max-width: 1000px;
+  max-width: 1180px;
   margin: 0 auto 200px;
   padding: 0 4px;
 }
@@ -639,6 +639,9 @@ thead th:nth-child(8) {
   width: 7%;
 }
 thead th:nth-child(9) {
+  width: 140px;
+}
+thead th:nth-child(10) {
   width: auto;
 }
 
@@ -726,7 +729,7 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 7px 9px;
+  padding: 7px 5px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -750,6 +753,36 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+.review-card select {
+  width: 100%;
+  min-width: 130px;
+  padding: 7px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.review-card select option {
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.review-card select:hover,
+.review-card select:focus {
+  outline: none;
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+.review-card select.field-invalid {
+  border-color: var(--danger);
+  background: var(--surface);
+}
+
 /* Missing/invalid field: red-bordered even before focus, so the exact
    cell that needs fixing is obvious, not just the row */
 .review-card input.field-invalid {
@@ -770,6 +803,8 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
   color: var(--danger);
   font-size: 12.5px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis; /* the full text is in the cell's tooltip */
 }
 
 .issues-cell .none {
@@ -946,7 +981,7 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
 
   /* ---- Review table: contained horizontal scroll ----
      table-layout:fixed + width:100% (the desktop rule) makes columns
-     shrink to fit the container - exactly what breaks a 9-column
+     shrink to fit the container - exactly what breaks a 10-column
      table on a phone. Switching to auto layout with explicit column
      widths lets the table keep a usable, readable width and overflow
      .review-card instead, which is the intended scroll surface. */
@@ -982,6 +1017,9 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
     width: 90px;
   }
   thead th:nth-child(9) {
+    width: 150px;
+  }
+  thead th:nth-child(10) {
     width: 240px;
   }
 

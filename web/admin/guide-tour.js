@@ -216,7 +216,7 @@
       element instanceof HTMLElement &&
       (element.isContentEditable ||
         element.tagName === "TEXTAREA" ||
-        (element.tagName === "INPUT" && !["radio", "checkbox", "button", "submit"].includes(element.type)))
+        (element.tagName === "INPUT" && !["radio", "checkbox", "button", "submit", "file"].includes(element.type)))
     );
   }
 

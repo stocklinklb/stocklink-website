@@ -1118,3 +1118,16 @@
     opacity: 0.5;
   }
 }
+
+/* Desktop: sit in the page margin, clear of the row action icons */
+@media (min-width: 901px) {
+  .ai-widget {
+    right: 8px;
+  }
+
+  .ai-widget-fab {
+    width: 44px;
+    height: 44px;
+    font-size: 16px;
+  }
+}

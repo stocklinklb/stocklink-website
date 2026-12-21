@@ -1018,9 +1018,189 @@ label.checkbox:has(input:focus-visible) {
   border-radius: inherit;
 }
 
-/* Tags under the photo (image-tags.js). No tags: takes no space. */
-.image-tags:empty {
-  display: none;
+/* Section title with its "?" (starts the photo guide, image-tags.js). */
+.images-title-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.product-images-section .images-title-row h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--adm-ink);
+}
+
+/* Which variant the photo shows (image-tags.js), under the photo. */
+.image-tags {
+  margin-top: 6px;
+}
+
+.image-tag-select {
+  display: block;
+  width: 100%;
+  height: 32px;
+  padding: 0 26px 0 10px;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-sm);
+  background-color: var(--adm-surface);
+  /* the arrow: two small triangles, so it follows the theme's color */
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--adm-ink-soft) 50%),
+    linear-gradient(-45deg, transparent 50%, var(--adm-ink-soft) 50%);
+  background-position:
+    right 14px center,
+    right 10px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  color: var(--adm-ink-soft);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  transition:
+    border-color 0.15s var(--adm-ease),
+    background-color 0.15s var(--adm-ease),
+    color 0.15s var(--adm-ease);
+}
+
+.image-tag-select:hover {
+  border-color: var(--adm-border-strong);
+}
+
+.image-tag-select:focus-visible {
+  outline: none;
+  border-color: var(--adm-accent);
+  box-shadow: 0 0 0 3px var(--adm-accent-ring);
+}
+
+/* A photo linked to one variant stands out from the "All variants" ones. */
+.image-tag-select:has(option:checked:not([value=""])) {
+  border-color: transparent;
+  background-color: var(--adm-accent-soft);
+  color: var(--adm-accent);
+  font-weight: 600;
+}
+
+.image-tag-select option {
+  background-color: var(--adm-surface);
+  color: var(--adm-ink);
+  font-weight: 500;
+}
+
+/* The open list, in the admin's style. Browsers that can't style it yet
+   (Safari, Firefox) skip this block and show their own list. */
+@supports (appearance: base-select) {
+  .image-tag-select,
+  .image-tag-select::picker(select) {
+    appearance: base-select;
+  }
+
+  /* The closed dropdown's text (<button><selectedcontent> in image-tags.js;
+     browsers without this feature ignore it). A long name ends in "...". */
+  .image-tag-select > button {
+    all: unset;
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .image-tag-select selectedcontent {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 30px;
+  }
+
+  /* we draw our own arrow */
+  .image-tag-select::picker-icon {
+    display: none;
+  }
+
+  .image-tag-select::picker(select) {
+    /* Always under the dropdown: it never switches sides, not even while
+       the page scrolls. image-tags.js scrolls the page to make room. */
+    position-try-fallbacks: none;
+    min-width: max(anchor-size(width), 180px);
+    max-width: min(300px, calc(100vw - 24px));
+    max-height: var(--tag-list-height, 264px); /* set in image-tags.js */
+    margin: 4px 0;
+    padding: 5px;
+    overflow-y: auto;
+    border: 1px solid var(--adm-border);
+    border-radius: var(--adm-radius-md);
+    background: var(--adm-surface);
+    box-shadow: var(--adm-shadow-lg);
+    scrollbar-width: thin;
+    opacity: 0;
+    transform: translateY(-4px);
+    transition:
+      opacity 0.14s var(--adm-ease),
+      transform 0.14s var(--adm-ease),
+      display 0.14s allow-discrete,
+      overlay 0.14s allow-discrete;
+  }
+
+  .image-tag-select:open::picker(select) {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    .image-tag-select:open::picker(select) {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+
+  .image-tag-select option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+    padding: 7px 10px;
+    border-radius: var(--adm-radius-sm);
+    background-color: transparent;
+    font-size: 13px;
+    line-height: 1.35;
+    white-space: normal;
+    cursor: pointer;
+  }
+
+  .image-tag-select option:hover,
+  .image-tag-select option:focus-visible {
+    outline: none;
+    background-color: var(--adm-surface-muted);
+  }
+
+  .image-tag-select option:checked {
+    background-color: var(--adm-accent-soft);
+    color: var(--adm-accent);
+    font-weight: 600;
+  }
+
+  /* the tick, on the right of the chosen one */
+  .image-tag-select option::checkmark {
+    order: 1;
+    content: "\2713";
+    font-size: 12px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .image-tag-select::picker(select) {
+      transition: none;
+    }
+  }
 }
 
 /* The file name isn't useful (R2 names are random). */
@@ -2404,6 +2584,16 @@ body:has(.image-card.dragging) * {
 
   .file-upload-btn {
     width: 100%;
+  }
+
+  /* Small tiles: room for the whole "All variants" text. */
+  .image-tag-select {
+    padding: 0 17px 0 7px;
+    background-position:
+      right 10px center,
+      right 6px center;
+    font-size: 11.5px;
+    letter-spacing: -0.01em;
   }
 
   /* Smaller photo controls so they don't cover the small tiles. */
