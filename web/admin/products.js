@@ -263,7 +263,7 @@ function getMainImage(product) {
   const image = product.productImages?.[0];
 
   if (!image?.url) {
-    return "/default.jpg";
+    return "/admin/no-photo.svg";
   }
 
   if (image.url.startsWith("http")) {
@@ -571,7 +571,7 @@ function renderTable(rows) {
         <tr data-row-id="${rowId}" class="${row.missingSpecs ? "row-missing-specs" : ""}${isArchived ? " is-archived" : ""}">
         <td class="select-cell"><input type="checkbox" class = "row-checkbox" ${selectedProducts.has(row.rowId) ? "checked" : ""}></td>
           <td class="product-info" data-label="Product">
-            <img src="${escapeHtml(row.image || "/default.jpg")}" alt="${escapeHtml(row.name || "")}" />
+            <img src="${escapeHtml(row.image || "/admin/no-photo.svg")}" alt="${escapeHtml(row.name || "")}" />
             <div>
               <h4>${escapeHtml(row.name)}${row.missingSpecs ? ' <i class="fa-solid fa-triangle-exclamation missing-specs-icon" title="Missing specifications"></i>' : ""}</h4>
               <span>${escapeHtml(row.options || "")}</span>
