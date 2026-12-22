@@ -272,6 +272,10 @@ function getMainImage(product) {
 
   return `${BACKEND_URL}${image.url}`;
 }
+// Off while the add-product page has no working specifications section (plan
+// step 32): shops would see a warning they can't fix. Set to true once it works.
+const SHOW_MISSING_SPECS = false;
+
 // A product counts as "missing specifications" if the field is absent,
 // not an object, has no keys at all, or every value in it is blank -
 // covers both the old `specifications: {}` bug and rows where the CSV
@@ -300,7 +304,7 @@ function flattenVariants(products) {
       price: variant.price,
       stock: variant.stock ?? 0,
       options: variantOptionsLabel(product, variant),
-      missingSpecs: hasMissingSpecs(product.specifications),
+      missingSpecs: SHOW_MISSING_SPECS && hasMissingSpecs(product.specifications),
       status: product.status,
     })),
   );
