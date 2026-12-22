@@ -1,1883 +1,227 @@
 /* =========================================================
    STOCKLINK LOGIN
-   Uses the existing StockLink design-token language
+   Colors and radii come from tokens.css (light and dark).
+   Movement lives in login.js: things slide, roll, fold and
+   settle. Nothing just fades.
    ========================================================= */
 
-/* Tokens come from tokens.css; the login page only uses stronger accent shadows. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
 :root {
-  --shadow-accent-sm: 0 6px 16px rgba(37, 99, 235, 0.22);
-  --shadow-accent-md: 0 10px 22px rgba(37, 99, 235, 0.26);
-  --shadow-accent-lg: 0 16px 32px rgba(37, 99, 235, 0.3);
-
-  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --link: #1d4ed8;
+  --spring: cubic-bezier(0.22, 1.18, 0.36, 1);
+  --glide: cubic-bezier(0.16, 1, 0.3, 1);
 }
+html[data-theme="dark"] { --link: #8fb0ff; color-scheme: dark; }
+::selection { background: var(--accent-soft); color: var(--ink); }
 
-html[data-theme="dark"] {
-  --shadow-accent-sm: 0 6px 16px rgba(79, 124, 255, 0.3);
-  --shadow-accent-md: 0 10px 22px rgba(79, 124, 255, 0.34);
-  --shadow-accent-lg: 0 16px 32px rgba(79, 124, 255, 0.38);
-}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; line-height: 1.5; }
+button, input { color: inherit; font: inherit; }
+button { cursor: pointer; }
+:is(a, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.login-page { display: grid; grid-template-columns: 1.1fr 1fr; place-items: center; min-height: 100vh; min-height: 100dvh; overflow: hidden; background: var(--surface); }
 
 /* =========================================================
-   RESET
+   PHOTO on the left, form on the right
    ========================================================= */
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html {
-  scroll-behavior: smooth;
-}
-
-body {
-  min-height: 100vh;
-  min-height: 100dvh;
-  padding: 24px;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  font-family: var(--font-body);
-  color: var(--ink);
-
-  background:
-    radial-gradient(circle at 50% 0%, var(--accent-soft), transparent 34%),
-    var(--bg);
-
-  overflow-x: hidden;
-}
+.photo { position: relative; overflow: hidden; place-self: stretch; background: #e4e2dd; }
+.photo::before { content: ""; position: absolute; inset: -20px; background: var(--preview) 62% 100% / cover no-repeat; filter: blur(12px); }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 100%; clip-path: inset(0); }
+.photo img.is-coming { clip-path: inset(0 0 100% 0); }
+html[data-theme="dark"] .photo :is(img), html[data-theme="dark"] .photo::before { filter: brightness(0.8); }
+.photo-text { position: relative; padding: 44px 48px; color: #111827; }
+.photo-text .wordmark { font-size: 24px; }
+.photo-text .wordmark span { color: #1d4ed8; }
+.photo-text p { max-width: 13em; margin-top: 28px; font-size: clamp(28px, 3.1vw, 42px); font-weight: 700; line-height: 1.14; letter-spacing: -0.03em; text-wrap: balance; }
+@media (prefers-reduced-motion: no-preference) { .photo img { transition: clip-path 0.9s var(--glide); } }
 
 /* =========================================================
-   GOOGLE LOGIN
-========================================================= */
-
-.google-auth {
-  display: grid;
-  gap: 14px;
-
-  margin-top: 2px;
-}
-
-.google-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.google-divider span {
-  flex: 1;
-
-  height: 1px;
-
-  background: var(--border);
-}
-
-.google-divider p {
-  flex-shrink: 0;
-
-  margin: 0;
-
-  color: var(--ink-faint);
-
-  font-size: 11px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-/*
-   Google's own button lives in a cross-origin iframe and can't be
-   styled. So we show our own button (.google-button-face) and put
-   Google's real button on top of it, invisible, to receive the click.
-*/
-
-.google-button {
-  position: relative;
-
-  width: 100%;
-  height: 49px;
-}
-
-/* ----- visible button: mirrors the inputs / primary button ----- */
-
-.google-button-face {
-  position: absolute;
-  inset: 0;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-
-  padding: 0 16px;
-
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-
-  background: var(--surface-soft);
-  color: var(--ink);
-
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  white-space: nowrap;
-
-  pointer-events: none;
-
-  transition:
-    transform 0.18s var(--ease),
-    border-color 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease);
-}
-
-.google-button-face svg {
-  flex-shrink: 0;
-}
-
-.google-button:hover .google-button-face {
-  transform: translateY(-1px);
-
-  border-color: var(--border-strong);
-  background: var(--surface);
-
-  box-shadow: var(--shadow-md);
-}
-
-.google-button:active .google-button-face {
-  transform: translateY(0);
-  box-shadow: var(--shadow-sm);
-}
-
-/* keyboard focus lands on Google's iframe, so show the ring on our face */
-.google-button:focus-within .google-button-face {
-  border-color: var(--accent);
-  background: var(--surface);
-
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-/* ----- invisible Google button on top ----- */
-
-.google-button-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-
-  display: flex;
-  justify-content: center;
-
-  /* Google's "large" button is 40px tall; stretch it to fill our 49px
-     so the whole face is clickable. Transforms apply to hit-testing. */
-  overflow: hidden;
-  opacity: 0.0001;
-  cursor: pointer;
-}
-
-.google-button-overlay>div {
-  transform: scaleY(1.225);
-  transform-origin: top center;
-
-  max-width: 100%;
-}
-
-.google-button-overlay iframe {
-  max-width: 100%;
-}
-
-/* ----- loading (after Google returns a credential) ----- */
-
-/* the overlay catches the clicks, so blocking it stops double clicks */
-.google-button.is-loading .google-button-overlay {
-  pointer-events: none;
-}
-
-/* same look as the submit button's loading state */
-.google-button.is-loading .google-button-face {
-  opacity: 0.7;
-  cursor: default;
-}
-
-.google-auth[hidden] {
-  display: none;
-}
-
-/* ----- small screens ----- */
-
-@media (max-width: 520px) {
-
-  .google-button,
-  .google-button-face {
-    height: 48px;
-  }
-
-  .google-button-overlay>div {
-    transform: scaleY(1.2);
-  }
-}
-
-@media (max-width: 380px) {
-  .google-auth {
-    gap: 12px;
-  }
-
-  .google-button-face {
-    gap: 8px;
-    padding: 0 12px;
-    font-size: 12.5px;
-  }
-}
-
-/* very narrow phones: shorten the label so it never wraps/clips */
-@media (max-width: 320px) {
-  .google-button-face span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-}
-
-/* =========================================================
-   PAGE
+   CARD
    ========================================================= */
+.login-card { position: relative; width: 100%; max-width: 440px; margin: 32px 0; overflow: hidden; background: var(--surface); }
+.login-top { padding: 34px 34px 0; text-align: center; }
+.login-top .wordmark { display: none; }
+.wordmark { font-size: 25px; font-weight: 700; letter-spacing: -0.03em; }
+.wordmark span { color: var(--accent); }
+.roll { position: relative; display: block; overflow: hidden; }
+.roll > .roll-old { position: absolute; inset: 0; }
+.tagline { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
+#auth-description { margin-top: 3px; color: var(--ink-soft); }
 
-.login-page {
-  width: 100%;
-  max-width: 460px;
-  position: relative;
-}
+.login-tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; margin-top: 24px; padding: 4px; border-radius: 15px; background: var(--surface-muted); }
+.login-tab-indicator { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 11px; background: var(--surface); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1); transition: transform 0.45s var(--spring); }
+html[data-theme="dark"] .login-tab-indicator { background: var(--border-strong); }
+.login-tabs[data-active="staff"] .login-tab-indicator { transform: translateX(100%); }
+.login-tab { position: relative; z-index: 1; min-height: 42px; border: 0; border-radius: 11px; background: none; color: var(--ink-soft); font-weight: 600; transition: color 0.25s ease; }
+.login-tab[aria-selected="true"] { color: var(--link); }
+html[data-theme="dark"] .login-tab[aria-selected="true"] { color: var(--ink); }
 
-/* =========================================================
-   FLOATING DATA CARDS
-   ========================================================= */
+/* All views share one cell. A hidden one keeps its width, because Google
+   needs a real width to draw its button. */
+.login-forms { position: relative; display: grid; }
+.login-form, .email-verification-panel { grid-area: 1 / 1; min-width: 0; width: 100%; padding: 24px 34px 28px; }
+.login-form { display: grid; gap: 18px; align-content: start; }
+.is-hidden, .is-leaving { position: absolute; top: 0; left: 0; }
+.is-hidden { visibility: hidden; pointer-events: none; }
+.is-leaving { pointer-events: none; }
 
-.floating-card {
-  position: absolute;
-  z-index: 2;
+.label-line { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 7px; }
+label { font-size: 13.5px; font-weight: 600; }
+.text-link { padding: 8px 0; margin: -8px 0; border: 0; background: none; color: var(--link); font-size: 13px; font-weight: 600; text-decoration: none; }
+.text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.password-field { position: relative; display: block; }
+.login-form input { width: 100%; height: 50px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); font-size: 16px; transition: border-color 0.18s ease, box-shadow 0.25s var(--glide); }
+.login-form input::placeholder { color: var(--ink-soft); opacity: 0.85; }
+.login-form input:focus { border-color: var(--accent); outline: 0; box-shadow: 0 0 0 4px var(--accent-ring); }
+.password-field input { padding-right: 54px; }
+.login-form input.input-error, .input-error input { border-color: var(--danger) !important; }
+.login-form input.input-error:focus, .input-error input:focus { box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 18%, transparent) !important; }
+.toggle-password { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 11px; background: none; color: var(--ink-soft); }
+.toggle-password:hover { color: var(--ink); }
+.toggle-password .eye-closed, .toggle-password[aria-pressed="true"] .eye-open { display: none; }
+.toggle-password[aria-pressed="true"] .eye-closed { display: block; }
+.field-hint { display: block; margin-top: 7px; overflow: hidden; color: var(--ink-soft); font-size: 13px; }
+.field-hint.is-bad { color: var(--danger); }
+.field-hint[hidden], .error-message[hidden], .resend-message[hidden] { display: none; }
 
-  width: 148px;
-  padding: 15px 16px;
+.password-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 12px; margin-top: 10px; list-style: none; color: var(--ink-soft); font-size: 13px; }
+.password-rules li { display: flex; align-items: center; gap: 9px; transition: color 0.25s ease; }
+.password-rules li::before { content: ""; flex: none; width: 15px; height: 15px; border: 1.5px solid var(--border-strong); border-radius: 50%; background: no-repeat center / 9px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.500l2.700 2.700L10 3.500'/%3E%3C/svg%3E"); background-size: 0; transition: background-color 0.2s ease, border-color 0.2s ease, background-size 0.4s var(--spring), transform 0.4s var(--spring); }
+.password-rules .is-met { color: #15803d; }
+html[data-theme="dark"] .password-rules .is-met { color: #4ade80; }
+.password-rules .is-met::before { border-color: var(--success-fill); background-color: var(--success-fill); background-size: 9px; transform: scale(1.12); }
+.password-rules.has-error li:not(.is-met) { color: var(--danger); }
 
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-
-  background: color-mix(in srgb, var(--surface) 94%, transparent);
-
-  box-shadow: var(--shadow-md);
-
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-
-  color: var(--ink-soft);
-
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-
-  animation: float 7s ease-in-out infinite;
-
-  transition:
-    border-color 0.2s var(--ease),
-    box-shadow 0.2s var(--ease);
-}
-
-.floating-card strong {
-  display: block;
-  margin-top: 6px;
-
-  color: var(--ink);
-
-  font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-.floating-card::before {
-  content: "";
-  display: block;
-
-  width: 7px;
-  height: 7px;
-
-  margin-bottom: 9px;
-
-  border-radius: 50%;
-  background: var(--accent);
-
-  box-shadow: 0 0 0 5px var(--accent-soft);
-}
-
-.card-one {
-  top: -22px;
-  left: -172px;
-
-  transform: rotate(-6deg);
-  animation-delay: 0s;
-}
-
-.card-two {
-  top: 4px;
-  right: -188px;
-
-  transform: rotate(6deg);
-  animation-delay: 1.8s;
-}
-
-.card-three {
-  bottom: -108px;
-  right: -54px;
-
-  transform: rotate(-4deg);
-  animation-delay: 3.6s;
-}
-
-@keyframes float {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(-6deg);
-  }
-
-  50% {
-    transform: translateY(-10px) rotate(-2deg);
-  }
-}
-
-.card-two {
-  animation-name: float-right;
-}
-
-@keyframes float-right {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(6deg);
-  }
-
-  50% {
-    transform: translateY(-10px) rotate(2deg);
-  }
-}
-
-.card-three {
-  animation-name: float-bottom;
-}
-
-@keyframes float-bottom {
-
-  0%,
-  100% {
-    transform: translateY(0) rotate(-4deg);
-  }
-
-  50% {
-    transform: translateY(-10px) rotate(0deg);
-  }
-}
+.error-message { display: flex; gap: 11px; overflow: hidden; padding: 12px 14px; border-radius: 13px; background: var(--danger-soft); color: #991b1b; font-size: 13.5px; }
+.error-message::before { content: "!"; display: grid; place-items: center; flex: none; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%; background: currentColor; color: #b91c1c; font-size: 12px; font-weight: 700; -webkit-text-fill-color: #fff; }
+.error-message.is-wait { background: var(--warning-soft); color: #92400e; }
+.error-message.is-wait::before { color: #b45309; }
+.error-message :is(a, button) { padding: 0; border: 0; background: none; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+html[data-theme="dark"] .error-message { color: #fecaca; }
+html[data-theme="dark"] .error-message.is-wait { color: #fde68a; }
 
 /* =========================================================
-   LOGIN CARD
+   BUTTONS
    ========================================================= */
+.main-button, .plain-button { display: flex; justify-content: center; align-items: center; width: 100%; min-height: 50px; padding: 0 18px; border: 1px solid var(--accent-fill, #2563eb); border-radius: 13px; background: #2563eb; color: #fff; font-weight: 600; text-decoration: none; transition: background-color 0.18s ease, transform 0.35s var(--spring), box-shadow 0.35s var(--glide); }
+.main-button:hover:not(:disabled) { background: #1d4ed8; box-shadow: 0 12px 24px rgba(37, 99, 235, 0.3); transform: translateY(-2px); }
+.main-button:active:not(:disabled) { transform: scale(0.98); }
+.main-button:disabled { cursor: default; }
+.main-button.is-waiting { border-color: var(--surface-muted); background: var(--surface-muted); color: var(--ink-soft); }
+.plain-button { border-color: var(--border-strong); background: var(--surface); color: var(--ink); }
+.plain-button:hover:not(:disabled) { background: var(--surface-muted); transform: translateY(-2px); }
+.plain-button:active:not(:disabled) { transform: scale(0.98); }
+.plain-button:disabled { background: var(--surface-muted); color: var(--ink-soft); cursor: default; }
+:is(.main-button, .plain-button) .roll { width: 100%; text-align: center; }
+.roll-line { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 24px; }
+.spinner { width: 16px; height: 16px; border: 2px solid rgba(255, 255, 255, 0.4); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; }
+.google-button .spinner { border-color: var(--border-strong); border-top-color: var(--accent); }
+.tick { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.tick path { stroke-dasharray: 1; animation: draw 0.35s 0.1s ease-out backwards; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes draw { from { stroke-dashoffset: 1; } }
 
-.login-card {
-  position: relative;
-  z-index: 1;
+/* Google's own button can't be styled, so ours is drawn and Google's sits
+   on top of it, invisible, to take the click. */
+.google-divider { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; color: var(--ink-soft); font-size: 13px; }
+.google-divider span { flex: 1; height: 1px; background: var(--border); }
+.google-auth[hidden] { display: none; }
+.google-button { position: relative; width: 100%; height: 50px; }
+.google-button-face { position: absolute; inset: 0; display: flex; justify-content: center; align-items: center; gap: 10px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 13px; background: var(--surface); font-weight: 600; white-space: nowrap; pointer-events: none; transition: background-color 0.18s ease, transform 0.35s var(--spring); }
+.google-button-face svg { flex: none; }
+.google-button:not(.is-ready) .google-button-face { background: var(--surface-muted); color: var(--ink-soft); } /* until Google has loaded */
+.google-button:hover .google-button-face { background: var(--surface-muted); transform: translateY(-2px); }
+.google-button:focus-within .google-button-face { outline: 2px solid var(--accent); outline-offset: 2px; }
+.google-button-overlay { position: absolute; inset: 0; z-index: 1; display: flex; justify-content: center; overflow: hidden; opacity: 0.0001; cursor: pointer; }
+.google-button-overlay > div { max-width: 100%; transform: scaleY(1.25); transform-origin: top center; }
+.google-button-overlay iframe { max-width: 100%; }
+.google-button.is-loading .google-button-overlay { pointer-events: none; }
+.google-button.is-loading .google-button-face { background: var(--surface-muted); color: var(--ink-soft); transform: none; }
 
-  width: 100%;
-  padding: 36px 36px 36px;
-
-  border: 1px solid var(--border);
-  border-radius: 22px;
-
-  background: var(--surface);
-
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.5) inset,
-    var(--shadow-lg);
-}
-
-/* subtle top accent */
-.login-card::before {
-  content: "";
-
-  position: absolute;
-  top: 0;
-  left: 50%;
-
-  width: 52px;
-  height: 3px;
-
-  transform: translateX(-50%);
-
-  background: var(--accent);
-  border-radius: 0 0 var(--radius-pill) var(--radius-pill);
-}
+.auth-switch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 7px; overflow: hidden; padding: 4px 24px 20px; color: var(--ink-soft); text-align: center; }
+.auth-switch .text-link { font-size: 14px; }
+.auth-switch[hidden], .login-top[hidden], .auth-switch [hidden] { display: none; }
 
 /* =========================================================
-   TAB TOGGLE — sits at the very top of the card, above the
-   brand block. Underline-style tabs with a sliding indicator
-   line that walks between them on selection.
+   EMAIL STATES: sent, failed, unverified
    ========================================================= */
-
-.login-tabs {
-  position: relative;
-
-  display: flex;
-
-  margin-bottom: 26px;
-
-  border-bottom: 1px solid var(--border);
-}
-
-.login-tab {
-  flex: 1;
-
-  padding: 4px 8px 14px;
-
-  border: none;
-  background: transparent;
-
-  color: var(--ink-faint);
-
-  font-family: var(--font-body);
-  font-size: 13.5px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-
-  cursor: pointer;
-
-  transition: color 0.2s var(--ease);
-}
-
-.login-tab:hover {
-  color: var(--ink-soft);
-}
-
-.login-tab[aria-selected="true"] {
-  color: var(--accent-dark);
-  font-weight: 700;
-}
-
-.login-tab:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-/* the walking line */
-.login-tab-indicator {
-  position: absolute;
-  bottom: -1px;
-  left: 0;
-
-  width: 50%;
-  height: 2px;
-
-  background: var(--accent);
-  border-radius: var(--radius-pill);
-
-  transition: transform 0.28s var(--ease);
-}
-
-.login-tabs[data-active="staff"] .login-tab-indicator {
-  transform: translateX(100%);
-}
+.email-verification-panel { --state: var(--accent); --state-soft: var(--accent-soft); --state-ink: var(--link); padding-top: 26px; text-align: center; }
+.email-verification-panel[data-mode="sent"] { --state: var(--success); --state-soft: var(--success-soft); --state-ink: #15803d; }
+.email-verification-panel[data-mode="failed"] { --state: var(--danger); --state-soft: var(--danger-soft); --state-ink: #b91c1c; }
+.email-verification-panel[data-mode="unverified"] { --state: var(--warning); --state-soft: var(--warning-soft); --state-ink: #92400e; }
+html[data-theme="dark"] .email-verification-panel { --state-ink: var(--state); }
+.verification-back-button { display: flex; align-items: center; gap: 7px; min-height: 40px; margin-left: -10px; padding: 0 12px 0 10px; border: 0; border-radius: 11px; background: none; color: var(--ink-soft); font-size: 13px; font-weight: 600; }
+.verification-back-button:hover { background: var(--surface-muted); color: var(--ink); }
+.verification-back-button svg { transition: transform 0.35s var(--spring); }
+.verification-back-button:hover svg { transform: translateX(-4px); }
+.verification-icon { position: relative; display: grid; place-items: center; width: 84px; height: 84px; margin: 8px auto 20px; border-radius: 50%; background: var(--state-soft); color: var(--state); }
+.envelope-svg { width: 40px; height: 40px; overflow: visible; }
+.env-body, .env-flap { stroke-dasharray: 1; }
+.is-playing .env-body { animation: draw 0.6s 0.25s ease-in-out backwards; }
+.is-playing .env-flap { animation: draw 0.4s 0.75s ease-out backwards; }
+.verification-icon::after { content: ""; position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border: 3px solid var(--surface); border-radius: 50%; background: var(--state) no-repeat center / 14px; }
+[data-mode="sent"] .verification-icon::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.500l2.700 2.700L10 3.500'/%3E%3C/svg%3E"); }
+[data-mode="failed"] .verification-icon::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M3 3l6 6M9 3l-6 6'/%3E%3C/svg%3E"); }
+[data-mode="unverified"] .verification-icon::after { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 2.500v4M6 9.300v.1'/%3E%3C/svg%3E"); }
+.is-playing .verification-icon::after { animation: pop 0.55s 1s var(--spring) backwards; }
+.is-playing[data-mode="failed"] .verification-icon { animation: shake 0.5s 1.05s ease; }
+@keyframes pop { from { transform: scale(0) rotate(-90deg); } }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.verification-eyebrow { display: block; color: var(--state-ink); font-size: 13px; font-weight: 600; }
+.verification-content h2 { margin-top: 4px; font-size: 24px; font-weight: 700; line-height: 1.25; letter-spacing: -0.02em; }
+.verification-description { margin-top: 12px; color: var(--ink-soft); }
+.verification-description strong { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.verification-hint { max-width: 330px; margin: 8px auto 22px; color: var(--ink-soft); font-size: 13.5px; }
+#open-email-button { margin-bottom: 10px; }
+#open-email-button.is-off { display: none; }
+#resend-verification .again { transition: transform 0.7s var(--glide); }
+#resend-verification.is-sending .again { transform: rotate(360deg); }
+.resend-message { --msg: var(--success-soft); --msg-ink: #166534; overflow: hidden; margin-top: 12px; padding: 11px 14px; border-radius: 13px; background: var(--msg); color: var(--msg-ink); font-size: 13px; text-align: left; }
+.resend-message[data-state="warning"] { --msg: var(--warning-soft); --msg-ink: #92400e; }
+.resend-message[data-state="error"] { --msg: var(--danger-soft); --msg-ink: #991b1b; }
+html[data-theme="dark"] .resend-message { --msg-ink: var(--ink); }
+.verification-footer { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--ink-soft); font-size: 13px; }
 
 /* =========================================================
-   BRAND
+   FORGOT PASSWORD
    ========================================================= */
-
-.brand {
-  text-align: center;
-  margin-bottom: 34px;
-}
-
-.logo {
-  width: 50px;
-  height: 50px;
-
-  margin: 0 auto 17px;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 15px;
-
-  background: var(--accent);
-  color: var(--accent-contrast);
-
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 800;
-  letter-spacing: -0.04em;
-
-  box-shadow:
-    0 0 0 6px var(--accent-soft),
-    var(--shadow-accent-sm);
-
-  transition:
-    transform 0.2s var(--ease),
-    box-shadow 0.2s var(--ease);
-}
-
-.logo:hover {
-  transform: translateY(-2px);
-}
-
-.brand h1 {
-  color: var(--ink);
-
-  font-family: var(--font-display);
-  font-size: 27px;
-  line-height: 1.1;
-  font-weight: 700;
-
-  letter-spacing: -0.05em;
-}
-
-.brand p {
-  max-width: 280px;
-
-  margin: 9px auto 0;
-
-  color: var(--ink-soft);
-
-  font-size: 13px;
-  line-height: 1.65;
-}
+.help-modal { position: fixed; inset: 0; width: min(400px, calc(100% - 32px)); height: fit-content; margin: auto; padding: 28px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); text-align: center; }
+.help-modal::backdrop { background: var(--overlay); }
+.help-modal h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+.help-modal p { margin: 8px 0 22px; color: var(--ink-soft); }
+.help-modal .plain-button { margin-top: 10px; }
+.help-key { display: inline-block; margin-bottom: 12px; color: var(--link); line-height: 0; }
+.help-modal a[hidden] { display: none; }
 
 /* =========================================================
-   FORM
+   FIRST ARRIVAL
    ========================================================= */
-
-.login-forms {
-  position: relative;
-  display: grid;
+@media (prefers-reduced-motion: no-preference) {
+  .login-card { animation: arrive 0.7s var(--spring); }
+  @keyframes arrive { from { transform: translateY(56px) scale(0.97); } }
 }
-
-.login-form {
-  grid-area: 1 / 1;
-  /* both forms sit in the same cell */
-
-  display: grid;
-  gap: 18px;
-  align-content: start;
-
-  opacity: 1;
-  transform: translateY(0);
-  visibility: visible;
-
-  transition:
-    opacity 0.22s var(--ease),
-    transform 0.22s var(--ease),
-    visibility 0s linear 0s;
-}
-
-.login-form.is-hidden {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-
-  opacity: 0;
-  transform: translateY(6px);
-  visibility: hidden;
-  pointer-events: none;
-
-  /* delay hiding (visibility) until the fade finishes, so it's still
-     interactive/visible while animating out */
-  transition:
-    opacity 0.22s var(--ease),
-    transform 0.22s var(--ease),
-    visibility 0s linear 0.22s;
-}
-
-.form-group {
-  display: grid;
-  gap: 8px;
-}
-
-label {
-  color: var(--ink);
-
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-
-/* =========================================================
-   INPUTS
-   ========================================================= */
-
-input {
-  width: 100%;
-  height: 48px;
-
-  padding: 0 14px;
-
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-
-  outline: none;
-
-  background: var(--surface-soft);
-  color: var(--ink);
-
-  font-family: inherit;
-  font-size: 16px;
-
-  transition:
-    border-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    transform 0.18s var(--ease);
-}
-
-input::placeholder {
-  color: var(--ink-faint);
-}
-
-input:hover {
-  border-color: var(--border-strong);
-}
-
-input:focus {
-  border-color: var(--accent);
-
-  background: var(--surface);
-
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-/* Error state on an individual field */
-input.input-error {
-  border-color: var(--danger);
-}
-
-input.input-error:focus {
-  box-shadow: 0 0 0 3px var(--danger-soft);
-}
-
-/* =========================================================
-   PASSWORD FIELD
-   ========================================================= */
-
-.password-field {
-  display: flex;
-  align-items: center;
-
-  min-height: 48px;
-
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-
-  background: var(--surface-soft);
-
-  overflow: hidden;
-
-  transition:
-    border-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    background-color 0.18s var(--ease);
-}
-
-.password-field:hover {
-  border-color: var(--border-strong);
-}
-
-.password-field:focus-within {
-  border-color: var(--accent);
-
-  background: var(--surface);
-
-  box-shadow: 0 0 0 3px var(--accent-ring);
-}
-
-.password-field.input-error {
-  border-color: var(--danger);
-}
-
-.password-field.input-error:focus-within {
-  box-shadow: 0 0 0 3px var(--danger-soft);
-}
-
-.password-field input {
-  flex: 1;
-  min-width: 0;
-
-  height: 46px;
-
-  border: none;
-  border-radius: 0;
-
-  background: transparent;
-
-  box-shadow: none;
-}
-
-.password-field input:hover,
-.password-field input:focus {
-  border-color: transparent;
-  background: transparent;
-  box-shadow: none;
-}
-
-/* =========================================================
-   PASSWORD TOGGLE
-   ========================================================= */
-
-.toggle-password {
-  flex-shrink: 0;
-
-  width: 46px;
-  height: 46px;
-
-  margin: 0;
-
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  border: none;
-  border-radius: 0;
-
-  background: transparent;
-  color: var(--ink-faint);
-
-  cursor: pointer;
-
-  box-shadow: none;
-
-  transition:
-    color 0.15s var(--ease),
-    background-color 0.15s var(--ease),
-    transform 0.15s var(--ease);
-}
-
-.toggle-password:hover {
-  color: var(--ink);
-
-  background: var(--surface-muted);
-
-  box-shadow: none;
-
-  transform: none;
-}
-
-.toggle-password:active {
-  transform: scale(0.94);
-}
-
-.toggle-password[aria-pressed="true"] {
-  color: var(--accent);
-}
-
-.toggle-password .eye-icon {
-  display: none;
-}
-
-.toggle-password .eye-open {
-  display: block;
-}
-
-.toggle-password[aria-pressed="true"] .eye-open {
-  display: none;
-}
-
-.toggle-password[aria-pressed="true"] .eye-closed {
-  display: block;
-}
-
-/* =========================================================
-   HINT TEXT
-   ========================================================= */
-
-.form-hint {
-  margin-top: -8px;
-
-  color: var(--ink-faint);
-
-  font-size: 11px;
-  line-height: 1.5;
-}
-
-/* =========================================================
-   LOGIN BUTTON
-   ========================================================= */
-
-.login-form>button[type="submit"] {
-  width: 100%;
-  height: 49px;
-
-  margin-top: 3px;
-
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
-
-  background: var(--accent);
-  color: var(--accent-contrast);
-
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 700;
-
-  letter-spacing: -0.01em;
-
-  cursor: pointer;
-
-  box-shadow: var(--shadow-accent-sm);
-
-  transition:
-    transform 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    opacity 0.18s var(--ease);
-}
-
-.login-form>button[type="submit"]:hover {
-  transform: translateY(-1px);
-
-  background: var(--accent-dark);
-
-  box-shadow: var(--shadow-accent-lg);
-}
-
-.login-form>button[type="submit"]:active {
-  transform: translateY(0);
-}
-
-.login-form>button[type="submit"].is-loading {
-  opacity: 0.7;
-  cursor: default;
-  pointer-events: none;
-  transform: none;
-}
-
-/* =========================================================
-   ERROR
-   ========================================================= */
-
-.error-message {
-  display: none;
-
-  width: 100%;
-  padding: 10px 12px;
-
-  border: 1px solid var(--danger-soft);
-  border-radius: var(--radius-md);
-
-  background: var(--danger-soft);
-  color: var(--danger);
-
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.45;
-  text-align: left;
-
-  animation: error-in 0.4s var(--ease);
-}
-
-.error-message:not(:empty) {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-/* Small error indicator */
-.error-message:not(:empty)::before {
-  content: "!";
-
-  flex-shrink: 0;
-
-  width: 18px;
-  height: 18px;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 50%;
-
-  background: var(--danger-fill);
-  color: white;
-
-  font-size: 11px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-@keyframes error-in {
-  from {
-    opacity: 0;
-    transform: translateY(-8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-/* =========================================================
-   AUTH SWITCH  (Log in <-> Create store, owner only)
-   ========================================================= */
-
-.auth-switch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-
-  margin: -14px 0 24px;
-
-  color: var(--ink-soft);
-
-  font-size: 12.5px;
-}
-
-.auth-switch[hidden] {
-  display: none;
-}
-
-.auth-switch button {
-  padding: 2px 4px;
-
-  border: none;
-  border-radius: var(--radius-sm);
-
-  background: transparent;
-  color: var(--accent-dark);
-
-  font-family: var(--font-body);
-  font-size: inherit;
-  font-weight: 700;
-
-  cursor: pointer;
-
-  transition:
-    color 0.15s var(--ease),
-    background-color 0.15s var(--ease);
-}
-
-.auth-switch button:hover {
-  background: var(--accent-soft);
-}
-
-.auth-switch button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-html[data-theme="dark"] .auth-switch button {
-  color: var(--accent);
-}
-
-/* =========================================================
-   PASSWORD RULES CHECKLIST (signup)
-   ========================================================= */
-
-.password-rules {
-  list-style: none;
-
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px 12px;
-
-  margin-top: 2px;
-}
-
-.password-rules li {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-
-  color: var(--ink-faint);
-
-  font-size: 11px;
-  line-height: 1.4;
-
-  transition: color 0.18s var(--ease);
-}
-
-.password-rules li::before {
-  content: "";
-
-  flex-shrink: 0;
-
-  width: 14px;
-  height: 14px;
-
-  border: 1.5px solid var(--border-strong);
-  border-radius: 50%;
-
-  background: transparent center / 8px no-repeat;
-
-  transition:
-    background-color 0.18s var(--ease),
-    border-color 0.18s var(--ease);
-}
-
-.password-rules li.is-met {
-  color: var(--success);
-}
-
-.password-rules li.is-met::before {
-  border-color: var(--success);
-  background-color: var(--success);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5L20 7'/%3E%3C/svg%3E");
-}
-
-.password-rules.has-error li:not(.is-met) {
-  color: var(--danger);
-}
-
-.password-rules.has-error li:not(.is-met)::before {
-  border-color: var(--danger);
-}
-
-/* =========================================================
-   COMPACT SIGNUP
-   The signup view has the most content (3 fields + checklist +
-   Google), so it gets tighter spacing and a collapsible checklist.
-   JS sets data-view="login|signup|staff" on .login-card.
-   ========================================================= */
-
-.login-card[data-view="signup"] {
-  padding-top: 30px;
-  padding-bottom: 28px;
-}
-
-.login-card[data-view="signup"] .login-tabs {
-  margin-bottom: 20px;
-}
-
-.login-card[data-view="signup"] .brand {
-  margin-bottom: 22px;
-}
-
-.login-card[data-view="signup"] .logo {
-  width: 42px;
-  height: 42px;
-
-  margin-bottom: 12px;
-
-  border-radius: 13px;
-
-  font-size: 13px;
-}
-
-.login-card[data-view="signup"] .brand p {
-  margin-top: 6px;
-  line-height: 1.5;
-}
-
-.login-card[data-view="signup"] .auth-switch {
-  margin-bottom: 18px;
-}
-
-#signup-form {
-  gap: 14px;
-}
-
-#signup-form .form-group>input {
-  height: 44px;
-}
-
-#signup-form .password-field {
-  min-height: 44px;
-}
-
-#signup-form .password-field input,
-#signup-form .toggle-password {
-  height: 42px;
-}
-
-#signup-form .toggle-password {
-  width: 42px;
-}
-
-#signup-form .google-auth {
-  gap: 10px;
-  margin-top: 0;
-}
-
-/* Checklist stays out of the way until the password is focused,
-   has something typed in it, or failed validation. */
-#signup-form .password-rules {
-  max-height: 0;
-  margin-top: -8px;
-  /* cancels the .form-group gap while collapsed */
-
-  overflow: hidden;
-  opacity: 0;
-
-  transition:
-    max-height 0.22s var(--ease),
-    margin-top 0.22s var(--ease),
-    opacity 0.18s var(--ease);
-}
-
-#signup-form .form-group:focus-within .password-rules,
-#signup-form .form-group:has(input:not(:placeholder-shown)) .password-rules,
-#signup-form .password-rules.has-error {
-  max-height: 120px;
-  margin-top: 2px;
-
-  opacity: 1;
-}
-
-@media (max-width: 520px) {
-  .login-card[data-view="signup"] {
-    padding-top: 26px;
-    padding-bottom: 22px;
-  }
-
-  .login-card[data-view="signup"] .brand {
-    margin-bottom: 18px;
-  }
-
-  /* the tagline is the first thing to go on small phones */
-  .login-card[data-view="signup"] .brand p {
-    display: none;
-  }
-
-  .login-card[data-view="signup"] .auth-switch {
-    margin-top: -6px;
-  }
-}
-
-/* =========================================================
-   RESPONSIVE
-   ========================================================= */
-
-@media (max-width: 900px) {
-  .floating-card {
-    display: none;
-  }
-
-  .login-page {
-    max-width: 440px;
-  }
-}
-
-@media (max-width: 520px) {
-  body {
-    padding: 16px;
-  }
-
-  .login-card {
-    padding: 32px 22px 28px;
-    border-radius: 18px;
-  }
-
-  .login-tabs {
-    margin-bottom: 22px;
-  }
-
-  .brand {
-    margin-bottom: 30px;
-  }
-
-  .brand h1 {
-    font-size: 25px;
-  }
-
-  .brand p {
-    font-size: 12px;
-  }
-}
-
-@media (max-width: 380px) {
-  body {
-    padding: 12px;
-  }
-
-  .login-card {
-    padding: 28px 18px 24px;
-  }
-
-  .login-form {
-    gap: 16px;
-  }
-
-  .password-rules {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* =========================================================
-   REDUCED MOTION
-   ========================================================= */
-
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-
-  .floating-card {
-    animation: none;
-  }
+  .login-tab-indicator, .password-rules li::before, .main-button, .plain-button, .google-button-face { transition: none; }
+  .is-playing :is(.env-body, .env-flap, .verification-icon), .is-playing .verification-icon::after, .tick path { animation: none; }
 }
 
 /* =========================================================
-   SHORT SCREENS / LANDSCAPE
-   Height is the constraint (phones on their side), so the
-   width-based rules above don't apply. Drop the decorative
-   cards and tighten the card so less scrolling is needed.
+   SMALLER SCREENS
    ========================================================= */
-
-@media (max-height: 560px) and (orientation: landscape) {
-  body {
-    padding: 12px;
-  }
-
-  .floating-card {
-    display: none;
-  }
-
-  .login-page {
-    max-width: 440px;
-  }
-
-  .login-card[data-view] {
-    padding: 22px 26px 20px;
-  }
-
-  .login-card[data-view] .login-tabs {
-    margin-bottom: 14px;
-  }
-
-  .login-card[data-view] .brand {
-    margin-bottom: 16px;
-  }
-
-  .login-card[data-view] .logo {
-    width: 36px;
-    height: 36px;
-
-    margin-bottom: 8px;
-
-    border-radius: 11px;
-
-    font-size: 12px;
-  }
-
-  .login-card[data-view] .brand h1 {
-    font-size: 22px;
-  }
-
-  .login-card[data-view] .brand p {
-    display: none;
-  }
-
-  .login-card[data-view] .auth-switch {
-    margin: -6px 0 14px;
-  }
-
-  .login-form,
-  #signup-form {
-    gap: 12px;
-  }
+@media (max-width: 899px) {
+  .login-page { grid-template-columns: minmax(0, 1fr); grid-template-rows: 150px 1fr; align-items: start; padding-bottom: 20px; }
+  .photo::before { background: var(--preview-small) center / cover no-repeat; }
+  .photo img { object-position: center; }
+  .photo-text { display: none; }
+  .login-card { z-index: 1; margin: -26px 0 0; border-radius: 26px 26px 0 0; }
+  .login-top .wordmark { display: block; }
+  .tagline { margin-top: 8px; font-size: 16px; }
 }
-
-/* =========================================================
-   EMAIL VERIFICATION PANEL
-   Shown inside .login-card after signup. Uses the same design
-   tokens as the rest of the page, so dark mode works too.
-   ========================================================= */
-
-/* Scoped on purpose. A global ".is-hidden { display: none !important }"
-   would also kill the fade transition on ".login-form.is-hidden". */
-.email-verification-panel.is-hidden,
-.resend-message.is-hidden {
-  display: none !important;
-}
-
-/* While the panel is open, hide the login chrome above it
-   (tabs, logo + "Sign in..." text, "Create one" switch). */
-.login-card:has(.email-verification-panel:not(.is-hidden)) .login-tabs,
-.login-card:has(.email-verification-panel:not(.is-hidden)) .brand,
-.login-card:has(.email-verification-panel:not(.is-hidden)) .auth-switch {
-  display: none;
-}
-
-.email-verification-panel {
-  /* same grid cell the forms use */
-  grid-area: 1 / 1;
-  position: relative;
-
-  width: 100%;
-  padding: 40px 0 0;
-
-  /* no card of its own: it already lives inside .login-card */
-  text-align: center;
-
-  animation: verificationPanelIn 0.35s var(--ease) both;
-}
-
-@keyframes verificationPanelIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-
-/* Back button */
-
-.verification-back-button {
-  position: absolute;
-  top: 0;
-  left: -8px;
-
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-
-  padding: 7px 12px 7px 9px;
-
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
-
-  background: transparent;
-  color: var(--ink-soft);
-
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 600;
-
-  cursor: pointer;
-
-  transition:
-    background-color 0.15s var(--ease),
-    color 0.15s var(--ease),
-    border-color 0.15s var(--ease);
-}
-
-.verification-back-button:hover {
-  background: var(--surface-muted);
-  color: var(--ink);
-}
-
-.verification-back-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.verification-back-button svg {
-  transition: transform 0.15s var(--ease);
-}
-
-.verification-back-button:hover svg {
-  transform: translateX(-2px);
-}
-
-
-/* Icon */
-
-.verification-icon {
-  width: 68px;
-  height: 68px;
-  margin: 0 auto 24px;
-
-  display: grid;
-  place-items: center;
-
-  border-radius: 50%;
-
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
-/* Envelope SVG (drawn in with a stroke animation) */
-
-.envelope-svg {
-  display: block;
-  overflow: visible;
-}
-
-.envelope-svg .env-body,
-.envelope-svg .env-flap {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  animation: envelopeDraw 0.7s ease forwards;
-}
-
-.envelope-svg .env-flap {
-  animation-delay: 0.45s;
-}
-
-@keyframes envelopeDraw {
-  1% {
-    opacity: 1;
-  }
-
-  100% {
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
-}
-
-
-/* Content */
-
-.verification-content {
-  width: 100%;
-}
-
-.verification-eyebrow {
-  display: block;
-  margin-bottom: 8px;
-
-  color: var(--accent);
-
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.verification-content h2 {
-  margin: 0;
-
-  color: var(--ink);
-
-  font-family: var(--font-display);
-  font-size: 27px;
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-.verification-description {
-  margin: 16px 0 0;
-
-  color: var(--ink-soft);
-
-  font-size: 14px;
-  line-height: 1.6;
-}
-
-.verification-description strong {
-  color: var(--ink);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.verification-hint {
-  max-width: 340px;
-  margin: 10px auto 26px;
-
-  color: var(--ink-soft);
-
-  font-size: 13px;
-  line-height: 1.65;
-}
-
-
-/* Primary button (matches the "Log in" submit button) */
-
-.verification-primary-button {
-  width: 100%;
-  min-height: 49px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-
-  padding: 0 18px;
-
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-md);
-
-  background: var(--accent);
-  color: var(--accent-contrast);
-
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  text-decoration: none;
-
-  cursor: pointer;
-
-  box-shadow: var(--shadow-accent-sm);
-
-  transition:
-    transform 0.18s var(--ease),
-    box-shadow 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    border-color 0.18s var(--ease);
-}
-
-.verification-primary-button:hover {
-  transform: translateY(-1px);
-
-  border-color: var(--accent-dark);
-  background: var(--accent-dark);
-
-  box-shadow: var(--shadow-accent-lg);
-}
-
-.verification-primary-button:active {
-  transform: translateY(0);
-}
-
-.verification-primary-button:focus-visible,
-.verification-secondary-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-
-/* Secondary button (matches the Google button look) */
-
-.verification-secondary-button {
-  width: 100%;
-  min-height: 49px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-
-  margin-top: 10px;
-  padding: 0 18px;
-
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-
-  background: var(--surface-soft);
-  color: var(--ink);
-
-  font-family: var(--font-body);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-
-  cursor: pointer;
-
-  transition:
-    transform 0.18s var(--ease),
-    border-color 0.18s var(--ease),
-    background-color 0.18s var(--ease),
-    box-shadow 0.18s var(--ease);
-}
-
-.verification-secondary-button:hover:not(:disabled) {
-  transform: translateY(-1px);
-
-  border-color: var(--border-strong);
-  background: var(--surface);
-
-  box-shadow: var(--shadow-md);
-}
-
-.verification-secondary-button:active:not(:disabled) {
-  transform: translateY(0);
-  box-shadow: var(--shadow-sm);
-}
-
-.verification-secondary-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-
-/* Resend feedback */
-
-.resend-message {
-  margin: 12px 0 0;
-
-  color: var(--accent);
-
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.resend-message.error {
-  color: var(--danger);
-}
-
-
-/* Footer hint */
-
-.verification-footer {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 7px;
-
-  margin-top: 24px;
-  padding-top: 18px;
-
-  border-top: 1px solid var(--border);
-
-  color: var(--ink-faint);
-
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.verification-footer i {
-  margin-top: 2px;
-  font-size: 12px;
-}
-
-
-/* Mobile */
-
 @media (max-width: 520px) {
-  .email-verification-panel {
-    padding-top: 36px;
-  }
-
-  .verification-content h2 {
-    font-size: 24px;
-  }
-
-  .verification-icon {
-    width: 62px;
-    height: 62px;
-    margin-bottom: 21px;
-  }
-}
-
-
-/* Reduced motion */
-
-@media (prefers-reduced-motion: reduce) {
-  .email-verification-panel {
-    animation: none;
-  }
-
-  .envelope-svg .env-body,
-  .envelope-svg .env-flap {
-    animation: none;
-    opacity: 1;
-    stroke-dashoffset: 0;
-  }
-}
-
-/* =========================================================
-   MESSAGE STATES
-   Verification panel: data-mode="sent" | "failed" | "unverified"
-   Resend message:     data-state="success" | "warning" | "error"
-   ========================================================= */
-
-/* ---------- Verification panel modes ---------- */
-
-.email-verification-panel {
-  --state: var(--accent);
-  --state-soft: var(--accent-soft);
-}
-
-.email-verification-panel[data-mode="sent"] {
-  --state: var(--success);
-  --state-soft: var(--success-soft);
-}
-
-.email-verification-panel[data-mode="failed"] {
-  --state: var(--danger);
-  --state-soft: var(--danger-soft);
-}
-
-.email-verification-panel[data-mode="unverified"] {
-  --state: var(--warning);
-  --state-soft: var(--warning-soft);
-}
-
-.email-verification-panel .verification-icon {
-  position: relative;
-  background: var(--state-soft);
-  color: var(--state);
-  transition: background 0.25s var(--ease), color 0.25s var(--ease);
-}
-
-.email-verification-panel .verification-eyebrow {
-  color: var(--state);
-}
-
-/* Small status badge on the envelope */
-.email-verification-panel[data-mode] .verification-icon::after {
-  position: absolute;
-  right: -2px;
-  bottom: -2px;
-
-  width: 24px;
-  height: 24px;
-
-  display: grid;
-  place-items: center;
-
-  border: 3px solid var(--surface);
-  border-radius: 50%;
-
-  background: var(--state);
-  color: #fff;
-
-  font-family: "Font Awesome 6 Free", sans-serif;
-  font-weight: 900;
-  font-size: 10px;
-  line-height: 1;
-
-  animation: stateBadgeIn 0.4s var(--ease) 0.7s both;
-}
-
-.email-verification-panel[data-mode="sent"] .verification-icon::after {
-  content: "\f00c";
-  /* check */
-}
-
-.email-verification-panel[data-mode="failed"] .verification-icon::after {
-  content: "\f00d";
-  /* x */
-}
-
-.email-verification-panel[data-mode="unverified"] .verification-icon::after {
-  content: "\21";
-  /* ! */
-  font-family: var(--font-body);
-  font-weight: 800;
-  font-size: 12px;
-}
-
-@keyframes stateBadgeIn {
-  from {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-/* Failed / unverified: the sentence explaining the problem gets a tinted box */
-.email-verification-panel[data-mode="failed"] .verification-description,
-.email-verification-panel[data-mode="unverified"] .verification-description {
-  padding: 12px 14px;
-
-  border: 1px solid color-mix(in srgb, var(--state) 28%, transparent);
-  border-radius: var(--radius-md);
-
-  background: var(--state-soft);
-  color: var(--ink);
-}
-
-/* Failed: shake once to draw attention */
-.email-verification-panel[data-mode="failed"] .verification-description {
-  animation: stateShake 0.45s var(--ease) 0.3s both;
-}
-
-@keyframes stateShake {
-
-  20%,
-  60% {
-    transform: translateX(-4px);
-  }
-
-  40%,
-  80% {
-    transform: translateX(4px);
-  }
-
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-}
-
-/* ---------- Resend message states ---------- */
-
-.resend-message {
-  --msg: var(--accent);
-  --msg-soft: var(--accent-soft);
-}
-
-.resend-message[data-state="success"] {
-  --msg: var(--success);
-  --msg-soft: var(--success-soft);
-}
-
-.resend-message[data-state="warning"] {
-  --msg: var(--danger);
-  --msg-soft: var(--danger-soft);
-}
-
-.resend-message[data-state="error"] {
-  --msg: var(--danger);
-  --msg-soft: var(--danger-soft);
-}
-
-.resend-message[data-state] {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-
-  padding: 10px 12px;
-
-  border: 1px solid color-mix(in srgb, var(--msg) 28%, transparent);
-  border-radius: var(--radius-md);
-
-  background: var(--msg-soft);
-  color: var(--msg);
-
-  font-size: 12px;
-  font-weight: 600;
-  text-align: left;
-
-  animation: error-in 0.4s var(--ease);
-}
-
-.resend-message[data-state]::before {
-  flex-shrink: 0;
-
-  margin-top: 1px;
-
-  font-family: "Font Awesome 6 Free", sans-serif;
-  font-weight: 900;
-  font-size: 14px;
-  line-height: 1.2;
-}
-
-.resend-message[data-state="success"]::before {
-  content: "\f058";
-  /* circle-check */
-}
-
-.resend-message[data-state="warning"]::before {
-  content: "\f071";
-  /* triangle-exclamation */
-}
-
-.resend-message[data-state="error"]::before {
-  content: "\f06a";
-  /* circle-exclamation */
-}
-
-/* The hidden class must still win over the flex display above */
-.resend-message.is-hidden {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-
-  .email-verification-panel[data-mode] .verification-icon::after,
-  .email-verification-panel[data-mode="failed"] .verification-description,
-  .resend-message[data-state] {
-    animation: none;
-  }
+  .login-top { padding: 26px 20px 0; }
+  .login-form, .email-verification-panel { padding: 20px 20px 22px; }
+  .password-rules { grid-template-columns: 1fr; }
+  .help-modal { padding: 22px; }
 }
