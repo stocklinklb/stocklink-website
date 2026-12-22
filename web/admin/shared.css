@@ -1068,7 +1068,7 @@ header {
   align-items: center;
   justify-content: flex-end;
   padding: 4px 24px;
-  background: var(--surface);
+  background: var(--sidebar-bg);
   border-bottom: 1px solid var(--border);
   position: sticky;
   top: 0;

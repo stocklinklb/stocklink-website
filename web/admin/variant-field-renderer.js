@@ -12,7 +12,7 @@ function buildCategoryFields(category) {
     sectionTitle.className = "section-title";
 
     const title = document.createElement("h4");
-    title.textContent = field.name;
+    title.textContent = field.archived ? `Deleted field: ${field.name}` : field.name;
     sectionTitle.appendChild(title);
     variantOption.appendChild(sectionTitle);
 
@@ -21,14 +21,7 @@ function buildCategoryFields(category) {
       optionBoxes.className = "option-boxes";
 
       field.values.forEach((value) => {
-        const optionBox = document.createElement("div");
-        optionBox.className = "option-box";
-        optionBox.textContent = value;
-        optionBox.setAttribute("data-option", value);
-        optionBox.setAttribute("role", "button");
-        optionBox.setAttribute("tabindex", "0");
-        optionBox.setAttribute("aria-pressed", "false");
-        optionBoxes.appendChild(optionBox);
+        optionBoxes.appendChild(createOptionBox(value));
       });
 
       variantOption.appendChild(optionBoxes);
@@ -79,6 +72,17 @@ function buildCategoryFields(category) {
 
 /* ---------- helpers ---------- */
 
+function createOptionBox(value) {
+  const optionBox = document.createElement("div");
+  optionBox.className = "option-box";
+  optionBox.textContent = value;
+  optionBox.setAttribute("data-option", value);
+  optionBox.setAttribute("role", "button");
+  optionBox.setAttribute("tabindex", "0");
+  optionBox.setAttribute("aria-pressed", "false");
+  return optionBox;
+}
+
 // The field id of the .variant-option an element sits in
 function getFieldId(element) {
   return element.closest(".variant-option").dataset.fieldId;
@@ -90,6 +94,18 @@ function syncFieldSelections() {
     .querySelectorAll(".variant-option")
     .forEach((variantOption) => {
       const selected = formState.selections[variantOption.dataset.fieldId] || [];
+
+      // A selected value that was removed from the category's list gets its own
+      // box, or it couldn't be deselected
+      const optionBoxes = variantOption.querySelector(".option-boxes");
+      if (optionBoxes) {
+        const drawn = [...optionBoxes.children].map((box) => box.dataset.option);
+        selected.filter((value) => !drawn.includes(value)).forEach((value) => {
+          const optionBox = createOptionBox(value);
+          optionBox.textContent = `${value} (not in list)`;
+          optionBoxes.appendChild(optionBox);
+        });
+      }
 
       variantOption.querySelectorAll(".option-box").forEach((optionBox) => {
         const isSelected = selected.includes(optionBox.dataset.option);
@@ -384,7 +400,7 @@ function renderVariants(variants, fields, removedCount = 0) {
     fields.forEach((field) => {
       tableHTML += `
         <td data-label="${escapeHtml(field.name)}">
-          ${escapeHtml(variant.options[field.id])}
+          ${escapeHtml(variant.options[field.id] ?? "—")}
         </td>
       `;
     });

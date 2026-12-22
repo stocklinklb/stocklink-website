@@ -72,7 +72,8 @@ const COLUMN_ALIASES = {
   storage: ["storage", "memory", "capacity"],
   color: ["color", "colour"],
   condition: ["condition", "state"],
-  price: ["price", "selling price", "cost"],
+  price: ["price", "selling price"],
+  buyingPrice: ["buying price", "cost", "cost price", "purchase price"],
   stock: ["stock", "qty", "quantity"],
   category: ["category", "type", "product category"],
 };
@@ -362,6 +363,14 @@ function validateRow(data, category) {
     errors.push("Price must be a number");
   }
 
+  // Empty is fine, it means "unknown". Same rule as the server.
+  if (canSeeCost && data.buyingPrice) {
+    const cost = Number(data.buyingPrice);
+    if (!Number.isFinite(cost) || cost < 0) {
+      errors.push("Buying price must be 0 or more");
+    }
+  }
+
   if (data.stock && !(Number.isInteger(Number(data.stock)) && Number(data.stock) >= 0)) {
     errors.push("Stock must be a whole number");
   }
@@ -409,6 +418,7 @@ function fieldsWithIssues(errors) {
     if (match) flagged.add(match[1]);
     if (err.endsWith("one of your categories")) flagged.add("category");
     if (err === "Price must be a number") flagged.add("price");
+    if (err === "Buying price must be 0 or more") flagged.add("buyingPrice");
     if (err === "Stock must be a whole number") flagged.add("stock");
   });
   return flagged;
@@ -431,7 +441,8 @@ function handleFileSelect() {
 function fieldCell(product, index, field, options = {}) {
   const flagged = fieldsWithIssues(product.errors);
   const invalidClass = flagged.has(field) ? " field-invalid" : "";
-  const tdClass = options.numeric ? ' class="numeric"' : "";
+  const classes = [options.numeric && "numeric", options.cost && "cost-col"].filter(Boolean);
+  const tdClass = classes.length ? ` class="${classes.join(" ")}"` : "";
   const value = product.data[field] || "";
   const escaped = String(value).replace(/"/g, "&quot;");
 
@@ -491,6 +502,7 @@ function buildRowElement(product, index) {
       ${fieldCell(product, index, "color")}
       ${fieldCell(product, index, "condition")}
       ${fieldCell(product, index, "price", { numeric: true })}
+      ${fieldCell(product, index, "buyingPrice", { numeric: true, cost: true })}
       ${fieldCell(product, index, "stock", { numeric: true })}
       ${categoryCell(product, index)}
       <td class="issues-cell" title="${escapeHtml([...product.errors, ...product.warnings].join(", "))}">${issuesHtml(product.errors, product.warnings)}</td>
@@ -499,13 +511,13 @@ function buildRowElement(product, index) {
 }
 
 // Builds a single spacer <tr> that stands in for `rowCount` rows
-// that aren't being rendered. colspan=10 matches your real columns
+// that aren't being rendered. colspan matches the visible columns
 // so it doesn't distort table layout; height is rowCount * ROW_HEIGHT.
 function buildSpacerRow(rowCount) {
   const tr = document.createElement("tr");
   tr.className = "spacer-row";
   const td = document.createElement("td");
-  td.colSpan = 10;
+  td.colSpan = canSeeCost ? 11 : 10;
   td.style.height = `${rowCount * ROW_HEIGHT}px`;
   td.style.padding = "0";
   td.style.border = "none";
@@ -563,6 +575,25 @@ function renderResultsTable(results) {
   reviewSection.classList.add("visible"); // first, so the table has a height to fill
   renderVisibleRows(0);
 }
+
+// Buying prices are only shown to, checked for and sent by people who can see
+// them. sidebar.js fires the event when the saved permission was out of date.
+function applyCostPermission() {
+  document.body.classList.toggle("hide-cost", !canSeeCost);
+}
+applyCostPermission();
+
+document.addEventListener("cost-permission-changed", () => {
+  applyCostPermission();
+  if (importedProducts.length === 0) return;
+
+  importedProducts.forEach((product) => {
+    Object.assign(product, evaluateRow(product.data, product.raw));
+  });
+  renderVisibleRows(Math.floor(scrollContainer.scrollTop / ROW_HEIGHT));
+  updateCount();
+  continueToImport();
+});
 
 function validRows() {
   return importedProducts.filter((product) => product.valid);
@@ -690,6 +721,8 @@ async function importProducts() {
     categoryId: product.category.id,
     options: product.options,
     price: product.data.price,
+    // undefined isn't sent at all, so the server keeps any saved cost
+    buyingPrice: canSeeCost ? product.data.buyingPrice : undefined,
     stock: product.data.stock,
     specifications: product.specifications,
   }));

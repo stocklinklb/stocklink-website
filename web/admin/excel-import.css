@@ -636,13 +636,21 @@ thead th:nth-child(7) {
   width: 8%;
 }
 thead th:nth-child(8) {
-  width: 7%;
+  width: 8%;
 }
 thead th:nth-child(9) {
-  width: 140px;
+  width: 7%;
 }
 thead th:nth-child(10) {
+  width: 140px;
+}
+thead th:nth-child(11) {
   width: auto;
+}
+
+/* Staff who can't see buying prices (excel-import.js sets the class) */
+.hide-cost .cost-col {
+  display: none;
 }
 
 thead th {
@@ -981,7 +989,7 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
 
   /* ---- Review table: contained horizontal scroll ----
      table-layout:fixed + width:100% (the desktop rule) makes columns
-     shrink to fit the container - exactly what breaks a 10-column
+     shrink to fit the container - exactly what breaks an 11-column
      table on a phone. Switching to auto layout with explicit column
      widths lets the table keep a usable, readable width and overflow
      .review-card instead, which is the intended scroll surface. */
@@ -1014,12 +1022,15 @@ html[data-theme="dark"] tbody tr.row-invalid:hover td {
     width: 90px;
   }
   thead th:nth-child(8) {
-    width: 90px;
+    width: 100px;
   }
   thead th:nth-child(9) {
-    width: 150px;
+    width: 90px;
   }
   thead th:nth-child(10) {
+    width: 150px;
+  }
+  thead th:nth-child(11) {
     width: 240px;
   }
 

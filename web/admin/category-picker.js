@@ -600,7 +600,7 @@ async function buildCategoryFetch() {
     if (isEditing) {
       categories = categories.map((c) => (c.id === data.category.id ? data.category : c));
       if (formState.category && formState.category.id === data.category.id) {
-        setCategory(data.category);
+        updateCategory(data.category);
       }
     } else {
       categories.push(data.category);

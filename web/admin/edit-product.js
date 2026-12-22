@@ -1,4 +1,10 @@
 if (editMode) {
+  showEditModeButtons();
+  loadProductForEdit();
+}
+
+// Also called after a new product's first save (addProductForm.js)
+function showEditModeButtons() {
   // The button says what it will do: this page updates a product.
   saveProductButton.textContent = "Update Product";
   // Reset becomes "Discard changes": it reloads the saved product instead
@@ -8,7 +14,6 @@ if (editMode) {
   document.getElementById("reset-form-text").textContent =
     "Everything goes back to how this product was last saved.";
   document.getElementById("reset-form-confirm").textContent = "Discard";
-  loadProductForEdit();
 }
 
 async function loadProductForEdit() {
@@ -26,8 +31,6 @@ async function loadProductForEdit() {
   const data = await response.json();
   await categoriesLoaded;
 
-
-  console.log(data);
   renderEditMode(data);
 }
 
@@ -49,9 +52,13 @@ function renderEditMode(data) {
   formState.images = imagesfromBackdn;
   // Fresh load (first open or Discard): nothing is queued for deletion.
   formState.deleteImagesId = [];
+  formState.savedPhotoIds = imagesfromBackdn.map((image) => image.id);
+  formState.savedCoverId = imagesfromBackdn.find((image) => image.isCover)?.id ?? null;
+  formState.specifications = data.specifications ?? {};
+  formState.optionSchema = data.optionSchema ?? {};
 
   renderSelectedImages();
-  setCategory(neededCategory);
+  setCategory(neededCategory && withDeletedFields(neededCategory, data));
 
   productNameInput.value = data.name ?? "";
   brandSearchInput.value = data.brand ?? "";
@@ -60,12 +67,27 @@ function renderEditMode(data) {
   warrantyInput.value = data.warranty ?? "";
   descriptionInput.value = data.description ?? "";
   featuredCheckBox.checked = !!data.featured;
+  updateDescriptionCount();
 
   if (!neededCategory) return;
 
   fillVariantsForEdit(data.variants || []);
+}
 
-  console.log(data.fields)
+// The category plus its deleted (archived) fields that this product's variants
+// still use, so their values are shown and saved back instead of being lost.
+function withDeletedFields(category, data) {
+  const deletedFields = (data.fields || [])
+    .filter((field) => field.archived)
+    .map((field) => {
+      const used = (data.variants || [])
+        .map((variant) => variant.options?.[field.id])
+        .filter((value) => value !== undefined && value !== null && value !== "");
+      return { ...field, type: "SELECT", values: [...new Set(used)] };
+    })
+    .filter((field) => field.values.length > 0);
+
+  return { ...category, fields: [...category.fields, ...deletedFields] };
 }
 
 // Puts the saved variants back into the page state the same way the page
@@ -110,15 +132,10 @@ function fillVariantsForEdit(savedVariants) {
       if (value !== undefined && value !== null && value !== "") options[field.id] = value;
     });
     const key = makeVariantKey(options, activeFields);
-    variants.set(key, {
-      key,
-      options,
-      id: saved.id,
-      sku: saved.sku ?? "",
-      price: saved.price ?? "",
-      buyingPrice: saved.buyingPrice ?? "",
-      stock: saved.stock ?? "",
-    });
+    const row = makeRow(key, options, saved);
+    // No value for one of the fields: refresh() keeps it next to the combinations
+    row.partial = Object.keys(options).length < activeFields.length;
+    variants.set(key, row);
   });
   formState.variants = variants;
 
@@ -130,7 +147,7 @@ function fillVariantsForEdit(savedVariants) {
   buildVariants(activeFields.map((field) => [field.id, selections[field.id]])).forEach((options) => {
     const key = makeVariantKey(options, activeFields);
     if (!variants.has(key)) {
-      removed.set(key, { key, options, id: null, sku: "", price: "", stock: "" });
+      removed.set(key, makeRow(key, options));
     }
   });
   formState.removedVariants = removed;

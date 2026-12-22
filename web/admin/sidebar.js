@@ -54,6 +54,9 @@ const sidebarItems = [
     permission: "canFillMissingProducts",
     group: "inventory",
     feature: "missingInfos",
+    // Off until its new endpoint exists (plan step B18): not in the sidebar,
+    // and opening the page directly goes to Home. Remove this line to bring it back.
+    disabled: true,
   },
   {
     name: "Staff",
@@ -98,6 +101,10 @@ function applyPermission(data, tier) {
         .pop()
         .replace(/\.html$/, "") === currentPage,
   );
+  if (currentItem?.disabled) {
+    window.location.href = "/admin/index.html";
+    return;
+  }
   if (
     currentItem &&
     currentItem.permission &&
@@ -119,9 +126,10 @@ function applyPermission(data, tier) {
     }
   }
   const filteredSidebarItems = sidebarItems.filter((item) =>
-    item.permission
+    !item.disabled &&
+    (item.permission
       ? checkPermission(item.permission, data.isOwner, data.permissions)
-      : true,
+      : true),
   );
   const linkHTML = (item) => {
     const locked = item.feature && tier && !hasFeature(tier, item.feature);

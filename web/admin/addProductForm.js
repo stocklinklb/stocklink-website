@@ -15,72 +15,96 @@ async function productsFetching(data) {
   return { ...answer, ok: response.ok };
 }
 
+// The product is saved: from here on this page edits THAT product. Called
+// before the photo steps, so if one of them fails, the next Save updates the
+// product instead of creating it a second time.
+function adoptSavedProduct(saved) {
+  if (!editMode) {
+    editMode = true;
+    productId = saved.id;
+    const url = new URL(window.location.href);
+    url.searchParams.set("id", saved.id);
+    window.history.replaceState({}, "", url);
+    showEditModeButtons();
+  }
+
+  // New variants got their id and SKU from the server. Without the id, the
+  // next Save would delete them and create them again.
+  const fields = getOrderedFields();
+  const savedByKey = new Map(
+    (saved.variants || []).map((variant) => [makeVariantKey(variant.options, fields), variant])
+  );
+  formState.variants.forEach((row) => {
+    const variant = savedByKey.get(makeVariantKey(row.options, fields));
+    if (!variant) return;
+    row.id = variant.id;
+    row.sku = variant.sku ?? "";
+  });
+}
+
+// Everything about the photos, in order. Stops at the first step that fails.
+async function savePhotos() {
+  const steps = [
+    saveImageTags,
+    () => updateImages(productId),
+    deleteRemovedImages,
+    // The cover is always kept first. No photos: setCoverImage gets
+    // undefined and sends nothing.
+    () => setCoverImage(formState.images[0]),
+    () => saveImageOrder(productId),
+  ];
+
+  for (const step of steps) {
+    const result = await step();
+    if (!result.ok) return result;
+  }
+  return { ok: true };
+}
+
 saveProductButton.addEventListener("click", async () => {
 
   // Previously nothing stopped a double-click (or an impatient re-click on
   // a slow connection) from firing two concurrent saves - either two
   // duplicate products, or two overlapping updates racing each other.
   saveProductButton.disabled = true;
-  const originalText = saveProductButton.textContent;
-  saveProductButton.textContent = editMode ? "Updating..." : "Saving...";
+  const isNew = !editMode;
+  saveProductButton.textContent = isNew ? "Saving..." : "Updating...";
 
   try {
     const body = buildFetchBody();
     if (!body) return;
-    const fetching = await productsFetching(body);
-    console.log(fetching);
-    if (!fetching.ok) {
-      if (fetching.code === "SKU_TAKEN") {
-        return showToast(`SKU "${fetching.sku}" is already used by another product.`, "error");
+    const saved = await productsFetching(body);
+    if (!saved.ok) {
+      if (saved.code === "SKU_TAKEN") {
+        return showToast(`SKU "${saved.sku}" is already used by another product.`, "error");
       }
-      return showToast(fetching.error || (editMode ? "Failed to update product" : "Failed to save product"), "error");
+      return showToast(saved.error || (isNew ? "Failed to save product" : "Failed to update product"), "error");
     }
 
-    const tagsResult = await saveImageTags();
-    if (!tagsResult.ok) {
-      return showToast(tagsResult.error, "error");
-    }
-    const imagesResult = await updateImages(fetching.id);
-    console.log(imagesResult)
-    if (!imagesResult.ok) {
-      return showToast(imagesResult.error, "error");
-    }
-    const deleteResult = await deleteRemovedImages();
-    if (!deleteResult.ok) {
-      return showToast(deleteResult.error, "error")
-    }
-    // The cover is always kept first. No photos: setCoverImage gets
-    // undefined and sends nothing.
-    const coverResult = await setCoverImage(formState.images[0]);
-    if (!coverResult.ok) {
-      return showToast(coverResult.error, "error")
-    }
-    const imageOrder = await saveImageOrder(fetching.id);
-    if (!imageOrder.ok) {
-      return showToast(imageOrder.error, "error")
+    adoptSavedProduct(saved);
+    saveProductButton.textContent = "Updating...";
+
+    const photos = await savePhotos();
+    if (!photos.ok) {
+      refresh(); // shows the SKUs the server picked
+      return showToast(`The product was saved, but not all of its photos: ${photos.error}`, "error");
     }
 
-    if (!editMode) {
-      editMode = true;
-      const url = new URL(window.location.href);
-      url.searchParams.set("id", fetching.id)
-      window.history.pushState({}, "", url);
-      window.location.reload();
-    }
-
-    showToast(editMode ? "Product updated successfully." : "Product saved successfully.", "success");
-
-    // Only reset if the save actually succeeded: a second click on Save
-    // would otherwise create the same product again.
-    editMode ? loadProductForEdit() : resetProductForm();
+    showToast(isNew ? "Product saved successfully." : "Product updated successfully.", "success");
+    await loadProductForEdit();
   } catch (error) {
     console.error("SAVE ERROR:", error);
-    showToast(editMode ? "Failed to update product" : "Failed to save product", "error");
+    showToast(isNew ? "Failed to save product" : "Failed to update product", "error");
   } finally {
     saveProductButton.disabled = false;
-    saveProductButton.textContent = originalText;
+    saveProductButton.textContent = editMode ? "Update Product" : "Save Product";
   }
 });
+
+function updateDescriptionCount() {
+  descriptionCount.textContent = `${descriptionInput.value.length} / 300`;
+}
+descriptionInput.addEventListener("input", updateDescriptionCount);
 
 // --- Reset button: ask first, then clear the form ---
 const resetFormModal = document.getElementById("reset-form-modal");
@@ -145,6 +169,8 @@ function resetProductForm() {
   // Images (for the gallery, Phase 5)
   formState.images = [];
   formState.deleteImagesId = [];
+  formState.specifications = {};
+  formState.optionSchema = {};
   renderSelectedImages(); // clear the cards from the page too
 
   // Let anything listening (counters, the brand picker) see the empty values.
@@ -178,8 +204,8 @@ function buildFetchBody() {
     categoryId: formState.category.id,
     description: descriptionInput.value,
     warranty: warrantyInput.value,
-    specifications: {},
-    optionSchema: {},
+    specifications: formState.specifications,
+    optionSchema: formState.optionSchema,
     featured: featuredCheckBox.checked,
     variants: variants,
   }

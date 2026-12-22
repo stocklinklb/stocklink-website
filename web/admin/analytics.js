@@ -207,7 +207,7 @@ function renderLogsTable(logs) {
     details.classList.add("activity-log-details");
 
     const restOfSummary = log.summary.slice(log.actorName.length);
-    summary.innerHTML = `<strong>${log.actorName}</strong>${restOfSummary}`;
+    summary.innerHTML = `<strong>${escapeHtml(log.actorName)}</strong>${escapeHtml(restOfSummary)}`;
     time.textContent = formatTimeAgo(log.createdAt);
 
     const iconElement = document.createElement("i");
@@ -237,9 +237,9 @@ function renderLogsTable(logs) {
           line.change.field.slice(1);
 
         if (line.change.from === undefined) {
-          detailLine.innerHTML = `${line.entry.productName} - <strong>${fieldLabel} ${line.change.to}</strong>`;
+          detailLine.innerHTML = `${escapeHtml(line.entry.productName)} - <strong>${escapeHtml(fieldLabel)} ${escapeHtml(line.change.to)}</strong>`;
         } else {
-          detailLine.innerHTML = `${line.entry.productName} - <strong>${fieldLabel} edited from ${line.change.from} to ${line.change.to}</strong>`;
+          detailLine.innerHTML = `${escapeHtml(line.entry.productName)} - <strong>${escapeHtml(fieldLabel)} edited from ${escapeHtml(line.change.from)} to ${escapeHtml(line.change.to)}</strong>`;
         }
 
         details.append(detailLine);

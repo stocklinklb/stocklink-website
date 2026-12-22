@@ -126,7 +126,7 @@ async function updateImages(targetProductId) {
   //    coverIndex -> which file in THIS batch is the cover, if any
   const formData = new FormData();
   newImages.forEach((image) => formData.append("images", image.file));
-  formData.append("tags", JSON.stringify(newImages.map((image) => image.tag ?? null)));
+  formData.append("tags", JSON.stringify(newImages.map(currentTag)));
   
   const coverIndex = newImages.findIndex((image) => image.isCover);
   if (coverIndex !== -1) formData.append("coverIndex", String(coverIndex));
@@ -154,12 +154,13 @@ async function updateImages(targetProductId) {
       image.id = data.savedImages[i].id;
       image.url = data.savedImages[i].url; // an existing photo is drawn from its url
       image.existing = true;
+      image.oldTag = currentTag(image); // the server has this tag now
     })
     return { ok: true, savedImages: data.savedImages };
   } catch (error) {
     console.error("Image upload failed:", error);
     rows.forEach((row) => errorUploadProgress(row.name));
-    return { ok: false, error: error.body?.error || "Couldn't upload the photos." };
+    return { ok: false, error: error.body?.error || error.body?.message || "Couldn't upload the photos." };
   }
 }
 
@@ -190,6 +191,7 @@ async function saveImageOrder(productId) {
   if (formState.images.length === 0) return { ok: true };
 
   const imagesIds = formState.images.map((image) => image.id);
+  if (JSON.stringify(imagesIds) === JSON.stringify(formState.savedPhotoIds)) return { ok: true };
 
   try {
     const response = await fetch(
@@ -204,7 +206,7 @@ async function saveImageOrder(productId) {
 
     if (!response.ok) {
       const json = await response.json().catch(() => ({}));
-      return { ok: false, error: json.error || "Couldn't save the photo order." };
+      return { ok: false, error: json.error || json.message || "Couldn't save the photo order." };
     }
     return { ok: true };
   } catch (error) {
@@ -259,6 +261,7 @@ document.addEventListener("change", (e) => {
   if (!e.target.classList.contains("image-input")) return;
 
   const files = Array.from(e.target.files);
+  e.target.value = ""; // or picking the same file again would do nothing
 
   // Push entries and render immediately (synchronously) rather than
   // awaiting compression first - small/skipped files show right away,
@@ -365,7 +368,7 @@ function ensureCompressUiStyle() {
 // photo (the cover is always kept first). By then every photo is uploaded,
 // so it has an id. No photo, or one not on the server: nothing to send.
 async function setCoverImage(image) {
-  if (!image?.existing) return { ok: true };
+  if (!image?.existing || image.id === formState.savedCoverId) return { ok: true };
 
   try {
     const response = await fetch(
@@ -378,7 +381,7 @@ async function setCoverImage(image) {
 
     if (!response.ok) {
       const json = await response.json().catch(() => ({}));
-      return { ok: false, error: json.error || "Couldn't set the cover photo." };
+      return { ok: false, error: json.error || json.message || "Couldn't set the cover photo." };
     }
     return { ok: true };
   } catch (error) {
@@ -428,7 +431,7 @@ async function deleteRemovedImages() {
 
       if (!response.ok && response.status !== 404) {
         const json = await response.json().catch(() => ({}));
-        return { ok: false, error: json.error || "Couldn't delete the removed photos." };
+        return { ok: false, error: json.error || json.message || "Couldn't delete the removed photos." };
       }
     } catch (error) {
       console.error("Failed to delete image:", error);
@@ -600,7 +603,7 @@ function renderSelectedImages(image) {
       <div class="drag-handle" data-id="${image.id}" data-local-id="${image.localId}">⠿</div>
       </div>
 
-      <div class="image-tags" data-local-id="${image.localId}">${htmlForDropDown(image.tag)}</div>
+      <div class="image-tags" data-local-id="${image.localId}">${htmlForDropDown(currentTag(image))}</div>
     `;
 
     container.appendChild(card);

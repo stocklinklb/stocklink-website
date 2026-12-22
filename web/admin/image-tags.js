@@ -20,6 +20,25 @@ document.addEventListener("change", (e) => {
 });
 
 
+// The tag as the variants on screen allow it. A value the product no longer
+// has leaves the tag; image.tag itself isn't touched, so selecting the value
+// again brings the tag back. This is what's shown and what Save sends.
+function currentTag(image) {
+  if (!image.tag) return null;
+
+  const variants = [...formState.variants.values()];
+  const hasValue = (variant, [fieldId, value]) =>
+    String(variant.options[fieldId] ?? "") === String(value);
+
+  const entries = Object.entries(image.tag).filter((entry) =>
+    variants.some((variant) => hasValue(variant, entry))
+  );
+  // One variant has to match the whole tag (the backend checks the same)
+  const isSold = variants.some((variant) => entries.every((entry) => hasValue(variant, entry)));
+
+  return entries.length > 0 && isSold ? Object.fromEntries(entries) : null;
+}
+
 // Sends one photo's tag (null = no tag). Returns { ok: true } or { ok: false, error }.
 async function updateTag(imageId, tag) {
   try {
@@ -34,7 +53,7 @@ async function updateTag(imageId, tag) {
 
     if (!response.ok) {
       const json = await response.json().catch(() => ({}));
-      return { ok: false, error: json.error || "Couldn't save the photo tags." };
+      return { ok: false, error: json.error || json.message || "Couldn't save the photo tags." };
     }
     return { ok: true };
   } catch (error) {
@@ -51,7 +70,7 @@ async function saveImageTags() {
   for (const image of formState.images) {
     if (!image.existing) continue;
 
-    const tag = image.tag ?? null;
+    const tag = currentTag(image);
     if (JSON.stringify(tag) === JSON.stringify(image.oldTag ?? null)) continue;
 
     const result = await updateTag(image.id, tag);
@@ -68,6 +87,15 @@ function htmlForDropDown(imageTag) {
 
 
 
+  // A tag with only some of the fields (e.g. just 128GB) fits several variants,
+  // so it's none of the options below: give it its own.
+  const isOneVariant = [...formState.variants.values()].some(
+    (variant) => JSON.stringify(variant.options) === JSON.stringify(imageTag)
+  );
+  const partialOption = imageTag && !isOneVariant
+    ? `<option class = "image-tag-option" value="${escapeHtml(JSON.stringify(Object.entries(imageTag)))}" selected>All ${escapeHtml(Object.values(imageTag).join(" · "))}</option>`
+    : "";
+
   const options = [...formState.variants.values()]
     .map((variant) => {
       const isSelected = JSON.stringify(imageTag) === JSON.stringify(variant.options);
@@ -81,6 +109,7 @@ function htmlForDropDown(imageTag) {
     <select class="image-tag-select" aria-label="Variant this photo shows">
       <button><selectedcontent></selectedcontent></button>
       <option class = "image-tag-option" value="" >All variants</option>
+      ${partialOption}
       ${options}
     </select>
   `;
