@@ -126,6 +126,14 @@ let filters = {
 if (filter === "low-stock") {
   filters.stock = ["low-stock"];
 }
+// "See all in Products" on Home: low and sold out together
+if (filter === "restock") {
+  filters.stock = ["low-stock", "out-stock"];
+}
+// A category clicked on Home. Empty means the products without one.
+if (params.has("category")) {
+  filters.categories = [params.get("category")];
+}
 let sortKey = "newest";
 let pagination = { page: 1, rowsPerPage: 10 };
 
@@ -341,7 +349,7 @@ function getFilteredRows() {
       filters.brands.length === 0 || filters.brands.includes(row.brand);
     const categoryMatch =
       filters.categories.length === 0 ||
-      filters.categories.includes(row.category);
+      filters.categories.includes(row.category || "");
     const stockMatches =
       filters.stock.length === 0 ||
       filters.stock.some((status) => {
@@ -674,7 +682,7 @@ function createCategoryFilter() {
       .map(
         (category) => `
             <label>
-                <input type="checkbox" value="${escapeHtml(category)}">
+                <input type="checkbox" value="${escapeHtml(category)}" ${filters.categories.includes(category) ? "checked" : ""}>
                 ${escapeHtml(category)}
             </label>`,
       )

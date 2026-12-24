@@ -1,3 +1,11 @@
+## 2.1.0 - 2026-12-24
+
+- Home: new page. Today's sales and profit, what needs restocking and why, orders waiting, staff, stock changes and stock by category
+- Home: add received stock or set the exact count without leaving the page, with an Undo
+- Home: mark an order as sold from the page
+- Home: works on phones, with short animations when something changes
+- Products: links from Home open the list already filtered (low and sold out, or one category)
+
 ## 1.7.1 - 2026-10-14
 
 - Sidebar: no longer flickers or goes blank when moving between pages
