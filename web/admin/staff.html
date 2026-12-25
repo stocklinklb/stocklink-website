@@ -22,7 +22,9 @@
   <link rel="stylesheet" href="/admin/tokens.css" />
   <link rel="stylesheet" href="/admin/shared.css" />
   <link rel="stylesheet" href="/admin/modal.css" />
+  <link rel="stylesheet" href="/admin/admin.css" />
   <link rel="stylesheet" href="/admin/staff.css" />
+  <link rel="preload" href="/admin/fonts/geist.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap"
@@ -92,377 +94,33 @@
     <script src="/admin/skeleton.js"></script>
     <script src="/admin/sidebar.js"></script>
     <main id="admin-main">
-      <div class="staff-header">
-        <h1 class="staff-title">Manage your staff's accounts</h1>
-        <button class="create-staff-btn">Add a new staff member</button>
-      </div>
-      <div class="staff-list"></div>
-      <!-- Create Staff Modal -->
-      <div class="create-staff-modal-overlay modal-overlay" id="createStaffModal">
-        <div class="create-staff-modal modal modal--lg" role="dialog" aria-modal="true"
-          aria-labelledby="create-staff-title">
-          <div class="create-staff-modal-head">
-            <div>
-              <span class="create-staff-eyebrow"> Staff management </span>
-
-              <h2 id="create-staff-title">Create staff account</h2>
-
-              <p>
-                Give this employee their own login and choose what they can
-                access.
-              </p>
-            </div>
-
-            <button type="button" class="create-staff-close modal-close" id="create-staff-close" aria-label="Close">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-
-          <form id="create-staff-form">
-            <div class="create-staff-fields">
-              <div class="create-staff-field">
-                <label for="create-staff-username"> Username </label>
-
-                <input type="text" id="create-staff-username" name="username" placeholder="e.g. jsmith"
-                  autocomplete="off" required />
-              </div>
-
-              <div class="create-staff-field">
-                <label for="create-staff-password">Password</label>
-
-                <div class="password-input-wrapper">
-                  <input type="password" id="create-staff-password" name="password" placeholder="Create a password"
-                    autocomplete="new-password" minlength="8" required />
-
-                  <button type="button" class="password-toggle" id="password-toggle" aria-label="Show password">
-                    <i class="fa-solid fa-eye"></i>
-                  </button>
-                </div>
-
-                <span class="create-staff-hint">
-                  At least 8 characters.
-                </span>
-              </div>
-            </div>
-
-            <div class="create-staff-section-head">
-              <div>
-                <h3>Permissions</h3>
-                <p>Choose what this staff member can access.</p>
-              </div>
-            </div>
-
-            <div class="create-staff-permissions">
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>View analytics</strong>
-                  <small>canViewAnalytics</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canViewAnalytics" checked />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Modify products</strong>
-                  <small>canModifyProducts</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canModifyProducts" checked />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Upload missing products photos</strong>
-                  <small>canFillMissingProducts</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canFillMissingProducts" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Bulk edit</strong>
-                  <small>canBulkEdit</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canBulkEdit" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-              
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Can see buying price?</strong>
-                  <small>canViewBuyingPrice</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canViewBuyingPrice" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Orders</strong>
-                  <small>canManageOrders</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canManageOrders" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Bulk import</strong>
-                  <small>canBulkImport</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canBulkImport" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Modify store settings</strong>
-                  <small>canModifySettings</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canModifySettings" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="create-staff-permission">
-                <span class="create-staff-permission-copy">
-                  <strong>Manage staff</strong>
-                  <small>canManageStaff</small>
-                </span>
-
-                <span class="mini-switch">
-                  <input type="checkbox" name="canManageStaff" />
-
-                  <span class="track"></span>
-                </span>
-              </label>
-            </div>
-
-            <div class="create-staff-modal-actions modal-footer">
-              <button type="button" class="create-staff-cancel modal-btn modal-btn--secondary" id="create-staff-cancel">
-                Cancel
-              </button>
-
-              <button type="submit" id="create-staff-submit" class="create-staff-submit modal-btn modal-btn--primary">
-                Create account
-              </button>
-            </div>
-          </form>
+      <div class="home-head">
+        <div>
+          <h1>Staff</h1>
+          <p id="staff-note">Loading your team…</p>
+        </div>
+        <div class="home-actions">
+          <button type="button" class="home-btn primary" id="staff-add" hidden><i class="fa-solid fa-user-plus" aria-hidden="true"></i>Add person</button>
         </div>
       </div>
-      <!-- Edit Staff Modal -->
-      <div class="edit-staff-modal-overlay modal-overlay" id="editStaffModal">
-        <div class="edit-staff-modal modal modal--lg" role="dialog" aria-modal="true"
-          aria-labelledby="edit-staff-title">
-          <div class="edit-staff-modal-head">
-            <div>
-              <span class="edit-staff-eyebrow">Staff management</span>
-              <h2 id="edit-staff-title">Edit staff account</h2>
-              <p>Update this employee's login or what they can access.</p>
-            </div>
 
-            <button type="button" class="edit-staff-close modal-close" id="edit-staff-close" aria-label="Close">
-              <i class="fa-solid fa-xmark"></i>
-            </button>
-          </div>
-
-          <form id="edit-staff-form">
-            <input type="hidden" id="edit-staff-id" />
-
-            <div class="edit-staff-fields">
-              <div class="edit-staff-field">
-                <label for="edit-staff-username">Username</label>
-                <input type="text" id="edit-staff-username" name="username" autocomplete="off" required />
-              </div>
-
-              <div class="edit-staff-field">
-                <label for="edit-staff-password">
-                  New password <span>(leave blank to keep current)</span>
-                </label>
-
-                <div class="password-input-wrapper">
-                  <input type="password" id="edit-staff-password" name="password"
-                    placeholder="Leave blank to keep current" autocomplete="new-password" minlength="8" />
-
-                  <button type="button" class="password-toggle" id="edit-password-toggle" aria-label="Show password">
-                    <i class="fa-solid fa-eye"></i>
-                  </button>
-                </div>
-
-                <span class="edit-staff-hint">
-                  At least 8 characters, only if changing it.
-                </span>
-              </div>
-            </div>
-
-            <div class="edit-staff-section-head">
-              <div>
-                <h3>Permissions</h3>
-                <p>Choose what this staff member can access.</p>
-              </div>
-            </div>
-
-            <div class="edit-staff-permissions">
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>View analytics</strong>
-                  <small>canViewAnalytics</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canViewAnalytics" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Modify products</strong>
-                  <small>canModifyProducts</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canModifyProducts" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Upload missing products photos</strong>
-                  <small>canFillMissingProducts</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canFillMissingProducts" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Bulk edit</strong>
-                  <small>canBulkEdit</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canBulkEdit" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Can see buying price?</strong>
-                  <small>canViewBuyingPrice</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canViewBuyingPrice" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Orders</strong>
-                  <small>canManageOrders</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canManageOrders" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Bulk import</strong>
-                  <small>canBulkImport</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canBulkImport" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Modify store settings</strong>
-                  <small>canModifySettings</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canModifySettings" />
-                  <span class="track"></span>
-                </span>
-              </label>
-
-              <label class="edit-staff-permission">
-                <span class="edit-staff-permission-copy">
-                  <strong>Manage staff</strong>
-                  <small>canManageStaff</small>
-                </span>
-                <span class="mini-switch">
-                  <input type="checkbox" name="canManageStaff" />
-                  <span class="track"></span>
-                </span>
-              </label>
-            </div>
-
-            <div class="edit-staff-modal-actions modal-footer">
-              <button type="button" class="edit-staff-cancel modal-btn modal-btn--secondary" id="edit-staff-cancel">
-                Cancel
-              </button>
-              <button type="submit" id="edit-staff-submit" class="edit-staff-submit modal-btn modal-btn--primary">
-                Save changes
-              </button>
-            </div>
-          </form>
-        </div>
-      </div>
-      <div class="delete-modal-overlay modal-overlay" id="delete-modal">
-        <div class="delete-modal modal modal--sm modal--confirm" role="dialog" aria-modal="true">
-          <div class="modal-icon modal-icon--danger"><i class="fa-solid fa-trash"></i></div>
-          <h3 id="modal-title">Delete Staff Account</h3>
-
-          <p>
-            Are you sure you want to delete
-            <span> <strong id="delete-staff-name"></strong> Account? </span>
-          </p>
-
-          <div class="delete-modal-actions modal-actions">
-            <button type="button" id="cancel-delete-btn" class="modal-btn modal-btn--secondary">Cancel</button>
-            <button type="button" id="confirm-delete-btn" class="modal-btn modal-btn--danger">Delete</button>
-          </div>
+      <!-- Drawn by staff.js. The grey shapes show until the data is in. -->
+      <div id="staff">
+        <div class="staff-page" aria-hidden="true">
+          <section class="needs-box"><span class="skeleton" style="width: 130px; height: 20px"></span>
+            <div class="skeleton-rows"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div></section>
+          <section class="orders-box"><span class="skeleton" style="width: 110px; height: 18px"></span>
+            <div class="skeleton-rows"><span class="skeleton"></span><span class="skeleton"></span></div></section>
         </div>
       </div>
     </main>
   </div>
+
+  <!-- Every window of this page: add, change, new password, delete (staff.js fills it) -->
+  <div class="modal-overlay" id="staff-modal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="staff-modal-title"></div>
+  </div>
+  <div id="row-menu" popover></div>
   <div class="logout-modal-overlay modal-overlay" id="logoutModal">
     <div class="logout-modal modal modal--sm modal--confirm" role="dialog" aria-modal="true">
       <div class="modal-icon modal-icon--danger"><i class="fa-solid fa-right-from-bracket"></i></div>

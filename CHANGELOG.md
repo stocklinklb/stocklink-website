@@ -1,3 +1,13 @@
+## 2.2.0 - 2026-12-25
+
+- Staff: new page. Your team, their latest work, and one table with who can do what
+- Staff: pick a job (Seller, Stock keeper, Manager) and the switches set themselves
+- Staff: after adding someone, their login is ready to copy and send
+- Home and Staff: cleaner on phones, with full-width sections and the same spacing everywhere
+- Home: the blue box around the waiting orders is now white
+- Security: other websites can no longer show StockLink inside their own page
+- Security: the staff page no longer writes new passwords to the browser's console
+
 ## 2.1.0 - 2026-12-24
 
 - Home: new page. Today's sales and profit, what needs restocking and why, orders waiting, staff, stock changes and stock by category

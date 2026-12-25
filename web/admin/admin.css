@@ -1,10 +1,11 @@
-/* Page-specific styles for Home. Shared shell in shared.css, dialogs in modal.css.
+/* Page-specific styles for Home, also used by Staff (staff.css). Shared shell in shared.css, dialogs in modal.css.
 
    Three kinds of surface, so not everything is a card:
    .numbers     one band for the three numbers
-   .needs-box   the main list: the only card, and it lies flat (no shadow)
-   .orders-box  second, on a soft blue area
-   .plain       staff, stock changes, categories: straight on the page */
+   .needs-box   the main list, wide and with pictures
+   .orders-box  second: narrow, no pictures
+   .plain       staff, stock changes, categories: straight on the page
+   On phones all of them are the same: white strips across the whole screen. */
 
 /* Geist, on this page's own content only: the sidebar keeps the font of the
    other pages. Remove this block when tokens.css switches every page. */
@@ -209,14 +210,10 @@
 }
 
 .orders-box {
-  --tint: #e6edf9;
   padding: 24px;
+  border: 1px solid var(--border);
   border-radius: 18px;
-  background: var(--tint);
-}
-
-html[data-theme="dark"] .orders-box {
-  --tint: #1b2436;
+  background: var(--surface);
 }
 
 .box-head {
@@ -251,15 +248,6 @@ html[data-theme="dark"] .orders-box {
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
-}
-
-/* the lighter blue is under 4.5:1 on the tint */
-.orders-box .box-link {
-  color: #1d4ed8;
-}
-
-html[data-theme="dark"] .orders-box .box-link {
-  color: #8fb0ff;
 }
 
 .box-link:hover {
@@ -345,10 +333,6 @@ html[data-theme="dark"] .orders-box .box-link {
   line-height: 1.45;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.orders-box :is(.row-sub, .box-head h2 span, .box-total span) {
-  color: color-mix(in srgb, var(--ink) 74%, transparent);
 }
 
 .row .product-thumb {
@@ -876,13 +860,72 @@ html[data-theme="dark"] .is-in {
 }
 
 @media (max-width: 640px) {
+  /* One system for every part: a white strip from edge to edge, 10px of page
+     between two strips, and everything inside starts at the same 18px. */
+  #admin-main {
+    padding: 20px 18px 32px;
+    overflow-x: clip; /* a list sliding in must not widen the page */
+  }
+
+  html:not([data-theme="dark"]) #admin-main {
+    background: #eef2f6;
+  }
+
+  .numbers,
+  .needs-box,
+  .orders-box,
+  .plain,
+  .first-steps {
+    margin-inline: -18px;
+    padding: 18px;
+    border-width: 1px 0;
+    border-style: solid;
+    border-color: var(--border);
+    border-radius: 0;
+    background: var(--surface);
+  }
+
+  .work,
+  .side,
+  .plain-pair {
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .side {
+    margin-top: 0;
+  }
+
+  .box-head,
+  .plain .box-head {
+    min-height: 28px;
+    margin-bottom: 6px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .box-head h2,
+  .orders-box h2,
+  .plain h2 {
+    font-size: 17px;
+  }
+
+  .row,
+  .plain .row {
+    padding: 11px 0;
+  }
+
+  .row:last-child {
+    padding-bottom: 0;
+  }
+
   .home-head {
     display: block;
-    margin-bottom: 18px;
+    margin-bottom: 16px;
   }
 
   .home-actions {
-    margin-top: 14px;
+    margin-top: 16px;
   }
 
   .home-actions .home-btn {
@@ -892,10 +935,22 @@ html[data-theme="dark"] .is-in {
   }
 
   /* side by side, so the list starts on the first screen */
+  .numbers {
+    padding: 0;
+  }
+
   .number {
     min-width: 0;
-    min-height: 100px;
-    padding: 12px 10px 0;
+    min-height: 104px;
+    padding: 14px 10px 0;
+  }
+
+  .number:first-child {
+    padding-left: 18px;
+  }
+
+  .number:first-child .spark {
+    margin-left: -18px;
   }
 
   .number-label {
@@ -923,18 +978,14 @@ html[data-theme="dark"] .is-in {
     padding-top: 8px;
   }
 
-  .work {
-    gap: 12px;
-    margin-top: 16px;
-  }
-
   .work-tabs {
     position: relative;
     display: grid;
     grid-template-columns: 1fr 1fr;
+    margin: 6px 0;
     padding: 4px;
     border-radius: 16px;
-    background: var(--surface-muted);
+    background: color-mix(in srgb, var(--ink) 8%, transparent);
   }
 
   /* the white part, sliding between the two */
@@ -989,11 +1040,6 @@ html[data-theme="dark"] .is-in {
     --from: 16px;
   }
 
-  .needs-box,
-  .orders-box {
-    padding: 16px;
-  }
-
   /* full names: the mark and the reason move under them */
   .needs-box .row {
     grid-template-columns: 46px auto minmax(0, 1fr) 40px;
@@ -1043,13 +1089,19 @@ html[data-theme="dark"] .is-in {
     height: 44px;
   }
 
-  .staff-list {
-    margin-top: 16px;
+  /* the dots themselves end where the text ends, not their tap area */
+  .row > .dots,
+  .box-head > .dots {
+    justify-self: end;
+    margin-right: -17px;
+  }
+
+  .box-total {
+    margin-top: 14px;
   }
 
   .plain-pair {
     grid-template-columns: minmax(0, 1fr);
-    gap: 28px;
   }
 }
 
